@@ -75,7 +75,7 @@ describe('contact VCF photo', () => {
     expect(vcf).toContain('item4.URL:https://analytical.example')
     expect(vcf).toContain('item4.X-ABLabel:Website')
     expect(vcf).toContain('item5.URL:https://vbiz.me/v/ada')
-    expect(vcf).toContain('item5.X-ABLabel:vCard URL')
+    expect(vcf).toContain('item5.X-ABLabel:My vCard URL')
     expect(vcf).not.toMatch(/^URL:/m)
     expect(vcf).not.toContain('NOTE:')
     expect(vcf).toContain('PHOTO;ENCODING=b;TYPE=JPEG:abc123')
@@ -114,7 +114,7 @@ describe('contact VCF photo', () => {
     expect(apple).toContain('item3.ADR:;;285 Columbus Boulevard\\, New Britain\\, Connecticut\\, 06051;;;;')
     expect(apple).toContain('item4.X-ABLabel:Website')
     expect(apple).toContain('item4.URL:https://www.thepaddockcars.com')
-    expect(apple).toContain('item5.X-ABLabel:vCard URL')
+    expect(apple).toContain('item5.X-ABLabel:My vCard URL')
     expect(apple).toContain('item5.URL:https://app.vbizme.com/vCard/paddock')
 
     const android = serializeContactVcf(contact, null, { platform: 'android' })
@@ -130,7 +130,7 @@ describe('contact VCF photo', () => {
       'X-ANDROID-CUSTOM:vnd.android.cursor.item/website;https://www.thepaddockcars.com;0;Website;;;;;;;;;;;;'
     )
     expect(android).toContain(
-      'X-ANDROID-CUSTOM:vnd.com.google.cursor.item/contact_user_defined_field;vCard URL;https://app.vbizme.com/vCard/paddock;;;;;;;;;;;;'
+      'X-ANDROID-CUSTOM:vnd.com.google.cursor.item/contact_user_defined_field;My vCard URL;https://app.vbizme.com/vCard/paddock;;;;;;;;;;;;'
     )
     expect(android).not.toContain('X-ABLabel')
     expect(android).not.toMatch(/^(item\d+\.)?URL[:;]/m)
@@ -162,6 +162,44 @@ describe('contact VCF photo', () => {
     expect(photoLines).toEqual([expect.stringMatching(/^PHOTO;ENCODING=BASE64;TYPE=JPEG:AAgAAYdpAAQA/)])
   })
 
+  it('keeps the public card link as one My vCard URL row, not Website or Notes', () => {
+    const cardUrl = 'https://app.vbizme.com/vCard/ada'
+    const contact = {
+      name: 'Ada Lovelace',
+      email: 'ada@example.com',
+      phone: '',
+      company: '',
+      profession: '',
+      gender: '',
+      website: 'https://vbiz.me/vCard/ada',
+      slug: 'ada',
+      profileUrl: cardUrl,
+      imageUrl: '',
+      note: `About Ada. Card: ${cardUrl}`,
+    }
+
+    for (const platform of ['apple', 'android'] as const) {
+      const vcf = serializeContactVcf(contact, null, { platform })
+      const hits = vcf.split(cardUrl).length - 1
+      expect(hits).toBe(1)
+      expect(vcf).not.toContain('https://vbiz.me/vCard/ada')
+      expect(vcf).not.toContain('X-ABLabel:Website')
+      expect(vcf).not.toContain('NOTE:')
+      expect(vcf).not.toContain('About Ada')
+      if (platform === 'apple') {
+        expect(vcf).toContain('item2.URL:https://app.vbizme.com/vCard/ada')
+        expect(vcf).toContain('item2.X-ABLabel:My vCard URL')
+        expect(vcf.match(/X-ABLabel:My vCard URL/g)).toEqual(['X-ABLabel:My vCard URL'])
+      } else {
+        expect(vcf).toContain(
+          'X-ANDROID-CUSTOM:vnd.com.google.cursor.item/contact_user_defined_field;My vCard URL;https://app.vbizme.com/vCard/ada;;;;;;;;;;;;'
+        )
+        expect(vcf).not.toContain('vnd.android.cursor.item/website')
+        expect(vcf.match(/My vCard URL/g)).toEqual(['My vCard URL'])
+      }
+    }
+  })
+
   it('keeps designation when it is different from profession', () => {
     const vcf = serializeContactVcf({
       name: 'Ada Lovelace',
@@ -182,7 +220,7 @@ describe('contact VCF photo', () => {
     expect(vcf).not.toContain('X-ABLabel:Designation')
   })
 
-  it('labels the site Website and the public card link vCard URL in an Android contact file', () => {
+  it('labels the site Website and the public card link My vCard URL in an Android contact file', () => {
     const vcf = serializeContactVcf(
       {
         name: 'Ada Lovelace',
@@ -204,7 +242,7 @@ describe('contact VCF photo', () => {
       'X-ANDROID-CUSTOM:vnd.android.cursor.item/website;https://www.vbizme.com;0;Website;;;;;;;;;;;;'
     )
     expect(vcf).toContain(
-      'X-ANDROID-CUSTOM:vnd.com.google.cursor.item/contact_user_defined_field;vCard URL;https://app.vbizme.com/vCard/ada;;;;;;;;;;;;'
+      'X-ANDROID-CUSTOM:vnd.com.google.cursor.item/contact_user_defined_field;My vCard URL;https://app.vbizme.com/vCard/ada;;;;;;;;;;;;'
     )
     expect(vcf).not.toContain('X-ABLabel')
     expect(vcf).not.toMatch(/^(item\d+\.)?URL[:;]/m)
