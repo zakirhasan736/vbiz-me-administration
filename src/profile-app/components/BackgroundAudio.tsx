@@ -292,11 +292,13 @@ export function BackgroundAudio({ audio, design, embedded = false, readyToPlay =
   useEffect(() => {
     if (!source) return
     if (readyToPlay) {
-      void startPlayback()
+      // Defer the first kick so playback state updates run from a timer, not the effect body.
+      const t0 = window.setTimeout(() => void startPlayback(), 0)
       // Extra kicks right after intro skip/end — YouTube intro can steal the audio session briefly.
       const t1 = window.setTimeout(() => void startPlayback(), 250)
       const t2 = window.setTimeout(() => void startPlayback(), 900)
       return () => {
+        window.clearTimeout(t0)
         window.clearTimeout(t1)
         window.clearTimeout(t2)
       }
