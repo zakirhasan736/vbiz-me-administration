@@ -106,7 +106,9 @@ export function MediaClipSecondsFields({
           }
         )}
       </div>
-      <p className="pl-1 text-[11px] font-medium text-slate-400">Hours : minutes : seconds. End 00:00:00 plays through.</p>
+      <p className="pl-1 text-[11px] font-medium text-slate-400">
+        Hours : minutes : seconds. End 00:00:00 plays through.
+      </p>
     </div>
   )
 }

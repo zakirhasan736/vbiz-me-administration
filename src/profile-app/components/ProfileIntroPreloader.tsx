@@ -152,7 +152,13 @@ function YoutubeIntroPreloader({ videoUrl, onSkip, skipLabel, startSeconds = 0, 
   )
 }
 
-function FileIntroPreloader({ videoUrl, onSkip, skipLabel = 'Skip intro', startSeconds = 0, endSeconds = null }: Props) {
+function FileIntroPreloader({
+  videoUrl,
+  onSkip,
+  skipLabel = 'Skip intro',
+  startSeconds = 0,
+  endSeconds = null,
+}: Props) {
   const { unlockHomeMediaSound } = useProfileIntroContext()
   const originalSrc = videoUrl.trim()
   const videoRef = useRef<HTMLVideoElement>(null)

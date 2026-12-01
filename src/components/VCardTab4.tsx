@@ -332,7 +332,10 @@ export function Tab4HomeMedia() {
   const profileId = cardId && !isLocalTempId(cardId) ? cardId : undefined
 
   const saveClip = useCallback(
-    (fieldKey: typeof FIELD_INTRO_YT | typeof FIELD_MUSIC_YT, clip: { startSeconds: number; endSeconds: number | null }) => {
+    (
+      fieldKey: typeof FIELD_INTRO_YT | typeof FIELD_MUSIC_YT,
+      clip: { startSeconds: number; endSeconds: number | null }
+    ) => {
       patchField(fieldKey, {
         clipStart: clip.startSeconds > 0 ? clip.startSeconds : undefined,
         clipEnd: clip.endSeconds != null ? clip.endSeconds : undefined,

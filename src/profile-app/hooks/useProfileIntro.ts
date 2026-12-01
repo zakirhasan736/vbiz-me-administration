@@ -1,8 +1,8 @@
 'use client'
 
 import { isProfileExperienceSettled, PROFILE_EXPERIENCE_SETTLED_EVENT } from '@/lib/push/notificationExperience'
-import { publishHomeMediaSoundPreference } from '@/profile-app/lib/homeMediaSound'
 import { requestBackgroundMusicAudible } from '@/profile-app/lib/backgroundMusicPlayback'
+import { publishHomeMediaSoundPreference } from '@/profile-app/lib/homeMediaSound'
 import { hasSeenProfileIntro, markProfileIntroSeen } from '@/profile-app/lib/profileIntroSession'
 import { resetOwnerVideoMuteOverride } from '@/profile-app/lib/profileOwnerVideoMute'
 import { useCallback, useEffect, useState } from 'react'
