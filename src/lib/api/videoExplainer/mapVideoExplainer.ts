@@ -3,6 +3,7 @@ import type {
   VideoExplainerSectionResponse,
 } from '@/interfaces/api/videoExplainer.interface'
 import { decodeHtmlText } from '@/lib/htmlText'
+import { readClipWindow } from '@/lib/mediaClip'
 import { encodeMediaUrl } from '@/lib/mediaUrl'
 
 const EMPTY_VIDEO_EXPLAINER: VideoExplainerQueryResult = {
@@ -10,6 +11,8 @@ const EMPTY_VIDEO_EXPLAINER: VideoExplainerQueryResult = {
   videoUrl: '',
   videoName: '',
   externalUrl: null,
+  startSeconds: 0,
+  endSeconds: null,
 }
 
 export function normalizeVideoExplainerResponse(response: VideoExplainerSectionResponse): VideoExplainerQueryResult {
@@ -54,10 +57,14 @@ export function normalizeVideoExplainerResponse(response: VideoExplainerSectionR
   const externalFromItem =
     first?.general_info_url?.trim() && first.general_info_url !== videoUrl ? first.general_info_url : null
 
+  const clip = readClipWindow(response.data.clip_start, response.data.clip_end)
+
   return {
     sectionTitle,
     videoUrl,
     videoName,
     externalUrl: externalFromApi || externalFromItem,
+    startSeconds: clip.startSeconds,
+    endSeconds: clip.endSeconds,
   }
 }

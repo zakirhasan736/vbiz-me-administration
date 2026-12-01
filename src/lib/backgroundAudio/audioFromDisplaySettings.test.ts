@@ -49,4 +49,19 @@ describe('audioFromDisplaySettings', () => {
     expect(audio?.use_youtube_link).toBe(true)
     expect(audio?.youtube?.video_id).toBe('abc123XYZ_')
   })
+
+  it('keeps the saved YouTube start and end on the music payload', () => {
+    const audio = audioFromDisplaySettings(
+      settingsWith({
+        'YouTube Background Music Link': {
+          visible: true,
+          customValue: 'https://youtu.be/dQw4w9WgXcQ',
+          clipStart: 15,
+          clipEnd: 45,
+        },
+      })
+    )
+    expect(audio?.start_time).toBe(15)
+    expect(audio?.end_time).toBe(45)
+  })
 })

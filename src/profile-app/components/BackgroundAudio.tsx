@@ -7,6 +7,7 @@ import {
   type BackgroundAudioSource,
 } from '@/lib/backgroundAudio/resolveBackgroundAudio'
 import type { ResolvedProfileDesign } from '@/lib/resolvedProfileDesign'
+import { BACKGROUND_MUSIC_AUDIBLE_EVENT } from '@/profile-app/lib/backgroundMusicPlayback'
 import { cn } from '@/utils/cn'
 import type { MyCardBackgroundAudio } from '@interfaces/api/myCard'
 import { Volume2, VolumeX } from 'lucide-react'
@@ -64,6 +65,9 @@ export function BackgroundAudio({ audio, design, embedded = false, readyToPlay =
   const sourceRef = useRef<BackgroundAudioSource | null>(source)
   const volumeRef = useRef(volume)
   const mutedRef = useRef(true)
+  /** Visitor pressed mute. Until then, music should come on after the intro. */
+  const visitorMutedRef = useRef(false)
+  const audibleBlockedRef = useRef(false)
   const readyToPlayRef = useRef(readyToPlay)
   const iframeId = useId().replace(/:/g, '')
 
@@ -177,9 +181,9 @@ export function BackgroundAudio({ audio, design, embedded = false, readyToPlay =
     const activeSource = sourceRef.current
     if (!readyToPlay || !activeSource) return
 
-    const level = volumeRef.current
-    // Default muted for autoplay policy; keep the visitor's unmute choice across restarts.
-    const preferMuted = mutedRef.current
+    const level = Math.max(volumeRef.current, DEFAULT_UNMUTE_VOLUME)
+    // Sound on after the intro, unless the visitor muted or the browser blocked it.
+    const preferMuted = visitorMutedRef.current || audibleBlockedRef.current
 
     if (activeSource.type === 'file') {
       const el = audioRef.current
@@ -188,9 +192,11 @@ export function BackgroundAudio({ audio, design, embedded = false, readyToPlay =
       el.muted = preferMuted
       try {
         if (el.paused) await el.play()
+        if (!preferMuted) setIsMuted(false)
       } catch {
-        /* autoplay blocked until user gesture — retry muted once */
+        /* Unmuted autoplay can be blocked until a tap. Keep the file playing muted. */
         if (!preferMuted) {
+          audibleBlockedRef.current = true
           el.muted = true
           mutedRef.current = true
           setIsMuted(true)
@@ -210,7 +216,48 @@ export function BackgroundAudio({ audio, design, embedded = false, readyToPlay =
     if (preferMuted) postYoutubeCommand(iframe, 'mute')
     else postYoutubeCommand(iframe, 'unMute')
     postYoutubeCommand(iframe, 'playVideo')
+    if (!preferMuted) setIsMuted(false)
   }, [readyToPlay])
+
+  const playAudibleNow = useCallback(() => {
+    visitorMutedRef.current = false
+    audibleBlockedRef.current = false
+    mutedRef.current = false
+    const level = Math.max(volumeRef.current, DEFAULT_UNMUTE_VOLUME)
+    volumeRef.current = level
+    setVolume(level)
+    setIsMuted(false)
+
+    const activeSource = sourceRef.current
+    if (!activeSource) return
+
+    if (activeSource.type === 'file') {
+      const el = audioRef.current
+      if (!el) return
+      el.volume = level
+      el.muted = false
+      void el.play().catch(() => {
+        audibleBlockedRef.current = true
+        el.muted = true
+        mutedRef.current = true
+        setIsMuted(true)
+        void el.play().catch(() => undefined)
+      })
+      return
+    }
+
+    const iframe = iframeRef.current
+    if (!iframe) return
+    postYoutubeCommand(iframe, 'setVolume', [Math.round(level * 100)])
+    postYoutubeCommand(iframe, 'unMute')
+    postYoutubeCommand(iframe, 'playVideo')
+  }, [])
+
+  useEffect(() => {
+    const onAudible = () => playAudibleNow()
+    window.addEventListener(BACKGROUND_MUSIC_AUDIBLE_EVENT, onAudible)
+    return () => window.removeEventListener(BACKGROUND_MUSIC_AUDIBLE_EVENT, onAudible)
+  }, [playAudibleNow])
 
   useEffect(() => {
     if (!isBackgroundAudioAvailable(audio) || !source) return
@@ -224,7 +271,7 @@ export function BackgroundAudio({ audio, design, embedded = false, readyToPlay =
     const iframe = iframeRef.current
     if (!iframe) return
 
-    // YouTube BG music (incl. after a YouTube intro): wait for player ready, then play muted.
+    // YouTube BG music (including after a YouTube intro): wait for the player, then start.
     const stopListen = listenYoutubeReady(iframe, () => {
       if (!readyToPlayRef.current) return
       void startPlayback()
@@ -267,10 +314,13 @@ export function BackgroundAudio({ audio, design, embedded = false, readyToPlay =
     if (!activeSource) return
 
     if (isMuted) {
+      visitorMutedRef.current = false
+      audibleBlockedRef.current = false
       applyVolume(volume > 0 ? volume : DEFAULT_UNMUTE_VOLUME)
       return
     }
 
+    visitorMutedRef.current = true
     if (activeSource.type === 'file') {
       const el = audioRef.current
       if (!el) return

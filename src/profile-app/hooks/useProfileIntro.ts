@@ -2,6 +2,7 @@
 
 import { isProfileExperienceSettled, PROFILE_EXPERIENCE_SETTLED_EVENT } from '@/lib/push/notificationExperience'
 import { publishHomeMediaSoundPreference } from '@/profile-app/lib/homeMediaSound'
+import { requestBackgroundMusicAudible } from '@/profile-app/lib/backgroundMusicPlayback'
 import { hasSeenProfileIntro, markProfileIntroSeen } from '@/profile-app/lib/profileIntroSession'
 import { resetOwnerVideoMuteOverride } from '@/profile-app/lib/profileOwnerVideoMute'
 import { useCallback, useEffect, useState } from 'react'
@@ -65,6 +66,7 @@ export function useProfileIntro({ embedded = false, profileSlug, shareSlug, expl
   }
 
   const endPreloader = useCallback(() => {
+    requestBackgroundMusicAudible()
     setIntroState({ showPreloader: false, introAllowed: true })
     markProfileIntroSeen(slug)
   }, [slug])

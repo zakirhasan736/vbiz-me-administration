@@ -2,15 +2,16 @@
 
 import { MediaSourceActions } from '@/components/MediaSourceActions'
 import { Modal } from '@/components/ui/Modal'
+import { MediaClipEditor } from '@/components/vcard/MediaClipEditor'
 import { VCardMediaField } from '@/components/vcard/VCardMediaField'
 import { clearProfileMediaAttachment } from '@/lib/media/clearProfileMediaAttachment'
+import { readClipWindow } from '@/lib/mediaClip'
 import { useVCardDisplayEditor } from '@/lib/useVCardDisplayEditor'
 import { useVCard } from '@/lib/VCardContext'
-import { buildYoutubePlayerEmbedUrl, isYoutubeUrl } from '@/lib/youtubeEmbed'
 import { isLocalTempId } from '@/redux/features/profiles/profiles.api'
 import { Check, CreditCard, Grid, Lock, Mail, MapPin, Music, Upload, Video, Wand2, X } from 'lucide-react'
 import Image from 'next/image'
-import React, { ReactNode, useCallback, useMemo, useState } from 'react'
+import React, { ReactNode, useCallback, useState } from 'react'
 
 function FieldGroup({ label, children, icon }: { label: string; children: ReactNode; icon?: ReactNode }) {
   return (
@@ -320,42 +321,34 @@ const FIELD_MUSIC_YT = 'YouTube Background Music Link'
 
 export function Tab4HomeMedia() {
   const { cardId } = useVCard()
-  const { getCustomValue, setCustomValue } = useVCardDisplayEditor()
+  const { display, getCustomValue, setCustomValue, patchField } = useVCardDisplayEditor()
 
   const introVideoUrl = getCustomValue(FIELD_INTRO)
   const bgMusicUrl = getCustomValue(FIELD_MUSIC)
   const introYoutubeUrl = getCustomValue(FIELD_INTRO_YT)
   const musicYoutubeUrl = getCustomValue(FIELD_MUSIC_YT)
+  const introClip = readClipWindow(display.fields[FIELD_INTRO_YT]?.clipStart, display.fields[FIELD_INTRO_YT]?.clipEnd)
+  const musicClip = readClipWindow(display.fields[FIELD_MUSIC_YT]?.clipStart, display.fields[FIELD_MUSIC_YT]?.clipEnd)
   const profileId = cardId && !isLocalTempId(cardId) ? cardId : undefined
+
+  const saveClip = useCallback(
+    (fieldKey: typeof FIELD_INTRO_YT | typeof FIELD_MUSIC_YT, clip: { startSeconds: number; endSeconds: number | null }) => {
+      patchField(fieldKey, {
+        clipStart: clip.startSeconds > 0 ? clip.startSeconds : undefined,
+        clipEnd: clip.endSeconds != null ? clip.endSeconds : undefined,
+      })
+    },
+    [patchField]
+  )
 
   const clearYoutubeLink = useCallback(
     (fieldKey: typeof FIELD_INTRO_YT | typeof FIELD_MUSIC_YT) => {
-      setCustomValue(fieldKey, '')
+      patchField(fieldKey, { customValue: '', clipStart: undefined, clipEnd: undefined })
       if (!profileId) return
       void clearProfileMediaAttachment({ profileId, attachmentType: fieldKey }).catch(() => undefined)
     },
-    [profileId, setCustomValue]
+    [patchField, profileId]
   )
-
-  const introYoutubeEmbed = useMemo(
-    () =>
-      isYoutubeUrl(introYoutubeUrl)
-        ? buildYoutubePlayerEmbedUrl(introYoutubeUrl, { autoplay: false, muted: true, controls: true })
-        : null,
-    [introYoutubeUrl]
-  )
-  const musicYoutubeEmbed = useMemo(
-    () =>
-      isYoutubeUrl(musicYoutubeUrl)
-        ? buildYoutubePlayerEmbedUrl(musicYoutubeUrl, { autoplay: false, muted: true, controls: true })
-        : null,
-    [musicYoutubeUrl]
-  )
-
-  const [introStart, setIntroStart] = useState('0')
-  const [introEnd, setIntroEnd] = useState('0')
-  const [musicStart, setMusicStart] = useState('0')
-  const [musicEnd, setMusicEnd] = useState('0')
 
   const [showGalleryModal, setShowGalleryModal] = useState(false)
   const [showCustomModal, setShowCustomModal] = useState(false)
@@ -451,36 +444,14 @@ export function Tab4HomeMedia() {
                 </div>
               </FieldGroup>
 
-              {introYoutubeEmbed ? (
-                <div className="overflow-hidden rounded-2xl border border-slate-200 bg-black dark:border-white/10">
-                  <iframe
-                    title="Intro YouTube preview"
-                    src={introYoutubeEmbed}
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                    allowFullScreen
-                    className="aspect-video w-full border-0"
-                  />
-                </div>
-              ) : null}
-
-              <div className="grid grid-cols-2 gap-6">
-                <FieldGroup label="Start (seconds)">
-                  <input
-                    type="number"
-                    value={introStart}
-                    onChange={(e) => setIntroStart(e.target.value)}
-                    className={inputClasses}
-                  />
-                </FieldGroup>
-                <FieldGroup label="End (seconds)">
-                  <input
-                    type="number"
-                    value={introEnd}
-                    onChange={(e) => setIntroEnd(e.target.value)}
-                    className={inputClasses}
-                  />
-                </FieldGroup>
-              </div>
+              <MediaClipEditor
+                sourceUrl={introYoutubeUrl}
+                startSeconds={introClip.startSeconds}
+                endSeconds={introClip.endSeconds}
+                onChange={(clip) => saveClip(FIELD_INTRO_YT, clip)}
+                previewTitle="Intro YouTube preview"
+                inputClassName={inputClasses}
+              />
             </div>
           </div>
         </section>
@@ -535,36 +506,14 @@ export function Tab4HomeMedia() {
                   ) : null}
                 </div>
               </FieldGroup>
-              {musicYoutubeEmbed ? (
-                <div className="overflow-hidden rounded-2xl border border-slate-200 bg-black dark:border-white/10">
-                  <iframe
-                    title="Background music YouTube preview"
-                    src={musicYoutubeEmbed}
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                    allowFullScreen
-                    className="aspect-video w-full border-0"
-                  />
-                </div>
-              ) : null}
-
-              <div className="grid grid-cols-2 gap-6">
-                <FieldGroup label="Start (seconds)">
-                  <input
-                    type="number"
-                    value={musicStart}
-                    onChange={(e) => setMusicStart(e.target.value)}
-                    className={inputClasses}
-                  />
-                </FieldGroup>
-                <FieldGroup label="End (seconds)">
-                  <input
-                    type="number"
-                    value={musicEnd}
-                    onChange={(e) => setMusicEnd(e.target.value)}
-                    className={inputClasses}
-                  />
-                </FieldGroup>
-              </div>
+              <MediaClipEditor
+                sourceUrl={musicYoutubeUrl}
+                startSeconds={musicClip.startSeconds}
+                endSeconds={musicClip.endSeconds}
+                onChange={(clip) => saveClip(FIELD_MUSIC_YT, clip)}
+                previewTitle="Background music YouTube preview"
+                inputClassName={inputClasses}
+              />
             </div>
           </div>
         </section>

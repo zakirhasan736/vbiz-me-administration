@@ -609,6 +609,8 @@ export function patchDisplayField(
   if ('light' in patch && patch.light === undefined) delete merged.light
   if ('dark' in patch && patch.dark === undefined) delete merged.dark
   if ('mediaFrame' in patch && patch.mediaFrame === undefined) delete merged.mediaFrame
+  if ('clipStart' in patch && !(typeof patch.clipStart === 'number' && patch.clipStart > 0)) delete merged.clipStart
+  if ('clipEnd' in patch && !(typeof patch.clipEnd === 'number' && patch.clipEnd > 0)) delete merged.clipEnd
 
   return {
     ...settings,

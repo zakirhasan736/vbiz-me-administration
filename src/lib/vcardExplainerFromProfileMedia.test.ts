@@ -11,7 +11,12 @@ const base = createDefaultVCardData()
 
 describe('readExplainerSectionMedia', () => {
   it('returns empty when no explainer section posts exist', () => {
-    expect(readExplainerSectionMedia(base)).toEqual({ fileUrl: '', externalUrl: '' })
+    expect(readExplainerSectionMedia(base)).toEqual({
+      fileUrl: '',
+      externalUrl: '',
+      startSeconds: 0,
+      endSeconds: null,
+    })
   })
 
   it('reads uploaded file from featuredImage', () => {
@@ -19,6 +24,8 @@ describe('readExplainerSectionMedia', () => {
     expect(readExplainerSectionMedia(data)).toEqual({
       fileUrl: 'https://cdn.example.com/explainer.mp4',
       externalUrl: '',
+      startSeconds: 0,
+      endSeconds: null,
     })
   })
 
@@ -27,6 +34,8 @@ describe('readExplainerSectionMedia', () => {
     expect(readExplainerSectionMedia(data)).toEqual({
       fileUrl: '',
       externalUrl: 'https://youtube.com/watch?v=abc',
+      startSeconds: 0,
+      endSeconds: null,
     })
   })
 })
@@ -87,5 +96,19 @@ describe('patchExplainerSectionMedia', () => {
     expect(items).toHaveLength(1)
     expect(items[0]?.id).toBe('sec_primary')
     expect(items[0]?.featuredImage).toBe('https://cdn.example.com/primary.mp4')
+  })
+
+  it('keeps the YouTube start and end times on the explainer row', () => {
+    const seeded = patchExplainerSectionMedia(base, { externalUrl: 'https://youtube.com/watch?v=abc' })
+    const next = patchExplainerSectionMedia(seeded, { startSeconds: 12, endSeconds: 40 })
+    expect(readExplainerSectionMedia(next)).toMatchObject({
+      externalUrl: 'https://youtube.com/watch?v=abc',
+      startSeconds: 12,
+      endSeconds: 40,
+    })
+    expect(next.sectionPosts?.[EXPLAINER_SECTION]?.[0]?.metas).toMatchObject({
+      clipStart: '12',
+      clipEnd: '40',
+    })
   })
 })

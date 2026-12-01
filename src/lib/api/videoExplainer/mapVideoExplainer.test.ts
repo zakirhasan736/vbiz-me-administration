@@ -15,6 +15,8 @@ describe('normalizeVideoExplainerResponse', () => {
       videoUrl: '',
       videoName: '',
       externalUrl: null,
+      startSeconds: 0,
+      endSeconds: null,
     })
   })
 
@@ -41,5 +43,22 @@ describe('normalizeVideoExplainerResponse', () => {
     expect(result.videoUrl).toBe('https://cdn.example.com/explainer.mp4')
     expect(result.videoName).toBe('Demo')
     expect(result.externalUrl).toBe('https://youtu.be/abc')
+    expect(result.startSeconds).toBe(0)
+    expect(result.endSeconds).toBeNull()
+  })
+
+  it('reads the saved clip window', () => {
+    const result = normalizeVideoExplainerResponse({
+      success: true,
+      data: {
+        type: '2D Video Explainer',
+        video: { doc_name: 'Demo', url: '' },
+        external_url: { url: 'https://youtu.be/abc', has_external_url: true },
+        clip_start: 8,
+        clip_end: 30,
+      },
+    })
+    expect(result.startSeconds).toBe(8)
+    expect(result.endSeconds).toBe(30)
   })
 })

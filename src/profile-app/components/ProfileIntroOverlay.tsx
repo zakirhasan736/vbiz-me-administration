@@ -1,7 +1,9 @@
 'use client'
 
+import { readClipWindow } from '@/lib/mediaClip'
 import { PROFILE_EXPERIENCE_SETTLED_EVENT, isProfileExperienceSettled } from '@/lib/push/notificationExperience'
 import { ProfileIntroPreloader } from '@/profile-app/components/ProfileIntroPreloader'
+import { useProfileDisplay } from '@/profile-app/lib/profileDisplayContext'
 import { useProfileIntroContext } from '@/profile-app/providers/ProfileIntroProvider'
 import { useEffect, useState } from 'react'
 
@@ -15,6 +17,11 @@ type Props = {
  */
 export function ProfileIntroOverlay({ explainerVideoUrl }: Props) {
   const { showPreloader, endPreloader, hasVideo } = useProfileIntroContext()
+  const { settings } = useProfileDisplay()
+  const introClip = readClipWindow(
+    settings.fields['Intro YouTube vCard Video Link']?.clipStart,
+    settings.fields['Intro YouTube vCard Video Link']?.clipEnd
+  )
   const [settled, setSettled] = useState(() => isProfileExperienceSettled())
 
   useEffect(() => {
@@ -33,5 +40,12 @@ export function ProfileIntroOverlay({ explainerVideoUrl }: Props) {
   const src = explainerVideoUrl?.trim()
   if (!settled || !showPreloader || !hasVideo || !src) return null
 
-  return <ProfileIntroPreloader videoUrl={src} onSkip={endPreloader} />
+  return (
+    <ProfileIntroPreloader
+      videoUrl={src}
+      onSkip={endPreloader}
+      startSeconds={introClip.startSeconds}
+      endSeconds={introClip.endSeconds}
+    />
+  )
 }
