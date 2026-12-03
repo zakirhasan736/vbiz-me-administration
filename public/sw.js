@@ -531,7 +531,15 @@ function isBackofficePath(pathname) {
   if (path.startsWith('/vcard/') || path.startsWith('/v/')) return false
   if (path.startsWith('/_next/')) return false
   if (path.startsWith('/api/pwa/')) return false
-  if (path.startsWith('/crm') || path.startsWith('/admin') || path.startsWith('/dashboard') || path.startsWith('/vcards') || path.startsWith('/settings') || path.startsWith('/notifications')) return true
+  if (
+    path.startsWith('/crm') ||
+    path.startsWith('/admin') ||
+    path.startsWith('/dashboard') ||
+    path.startsWith('/vcards') ||
+    path.startsWith('/settings') ||
+    path.startsWith('/notifications')
+  )
+    return true
   return false
 }
 
