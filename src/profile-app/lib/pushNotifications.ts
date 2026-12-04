@@ -8,7 +8,7 @@ import {
   readNotificationPermission,
   shouldShowIosHomeScreenPushGuide,
 } from '@/lib/push/iosPushGuidance'
-import { clearNotificationDeclinedForCard } from '@/lib/push/notificationExperience'
+import { clearNotificationDeclinedForCard, markNotificationDeclinedForCard } from '@/lib/push/notificationExperience'
 import type { BackendNotificationPreferences } from '@/lib/push/preferenceMapping'
 import {
   DEFAULT_BACKEND_NOTIFICATION_PREFERENCES,
@@ -864,23 +864,34 @@ export async function updateCardPreferences(
 }
 
 export async function unsubscribeFromCard(cardSlug: string) {
-  const stored = await resolvePushSubscriptionPayload()
+  const stored = (await resolvePushSubscriptionPayload()) ?? readStoredSubscription()
+  if (!stored?.endpoint) {
+    throw new Error('No browser push subscription found. Enable notifications first.')
+  }
 
-  if (stored) {
-    await fetch(pushApiUrl('/unsubscribe'), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({
-        profile_slug: cardSlug,
-        endpoint: stored.endpoint,
-      }),
-    }).catch(() => {
-      /* still clear local follow state if backend call fails */
-    })
+  const response = await fetch(pushApiUrl('/unsubscribe'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({
+      profile_slug: cardSlug,
+      endpoint: stored.endpoint,
+    }),
+  })
+
+  let payload: { success?: boolean; message?: string } = {}
+  try {
+    payload = unwrapPublicPayload(await response.json())
+  } catch {
+    payload = {}
+  }
+
+  if (!response.ok || payload.success === false) {
+    throw new Error(payload.message || 'Could not unfollow this card.')
   }
 
   clearFollowState(cardSlug)
   invalidateCardPushStatus(cardSlug)
+  markNotificationDeclinedForCard(cardSlug)
 
   // Keep the browser PushSubscription if this endpoint still follows other cards.
   if (hasOtherActiveFollows(cardSlug)) {

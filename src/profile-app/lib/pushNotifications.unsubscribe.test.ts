@@ -63,5 +63,19 @@ describe('unsubscribeFromCard', () => {
     await unsubscribeFromCard('some-card')
 
     expect(unsubscribe).toHaveBeenCalledTimes(1)
+    expect(localStorage.getItem('vbiz_push_declined_some-card')).toBe('1')
+  })
+
+  it('does not clear the follow when the server refuses the unfollow', async () => {
+    const { unsubscribe } = installFakePush()
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status: 500 })))
+    localStorage.setItem(
+      'vbiz_push_follow_some-card',
+      JSON.stringify({ following: true, preferences: { contact: true } })
+    )
+
+    await expect(unsubscribeFromCard('some-card')).rejects.toThrow('Could not unfollow this card.')
+    expect(unsubscribe).not.toHaveBeenCalled()
+    expect(localStorage.getItem('vbiz_push_follow_some-card')).toContain('"following":true')
   })
 })
