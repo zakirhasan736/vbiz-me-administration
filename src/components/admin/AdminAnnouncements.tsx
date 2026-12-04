@@ -23,7 +23,6 @@ import {
   isWarningListItem,
 } from '@/lib/announcementListFilters'
 import { announcementMediaKindFromFile, type AnnouncementMediaKind } from '@/lib/announcementMedia'
-import { notifyOwners } from '@/lib/notifications'
 import { meetLinkLabel } from '@/lib/scheduleMeetingNotifications'
 import { submitScheduleMeeting } from '@/lib/submitScheduleMeeting'
 import { notify } from '@/lib/toast/toast'
@@ -287,7 +286,6 @@ export default function AdminAnnouncements() {
     }
 
     try {
-      const wasEditing = Boolean(editingAnnouncementId)
       const existingMeta = editingAnnouncementId
         ? history.find((notice) => notice.id === editingAnnouncementId)?.meta
         : undefined
@@ -323,24 +321,17 @@ export default function AdminAnnouncements() {
         startsAt: startsAtLocal ? new Date(startsAtLocal).toISOString() : null,
         meta: nextMeta,
       } as const
-      const saved = editingAnnouncementId
-        ? await updateAnnouncement({ id: editingAnnouncementId, body: payload }).unwrap()
-        : await createAnnouncement({ ...payload, status: 'active' }).unwrap()
+      if (editingAnnouncementId) {
+        await updateAnnouncement({ id: editingAnnouncementId, body: payload }).unwrap()
+      } else {
+        await createAnnouncement({ ...payload, status: 'active' }).unwrap()
+      }
 
       setIsSaved(true)
       setTimeout(() => setIsSaved(false), 2000)
       if (editingAnnouncementId) {
         setEditingAnnouncementId(null)
         setBannerDraft(null)
-      }
-
-      if (!wasEditing) {
-        notifyOwners({
-          category: 'system',
-          title: announcementType === 'warning' ? 'Admin warning notice' : 'Admin announcement',
-          body: `[${announcementType.toUpperCase()}] ${saved.body.slice(0, 140)}`,
-          forceBrowser: true,
-        })
       }
     } catch {
       setFormError('Failed to publish announcement. Please try again.')

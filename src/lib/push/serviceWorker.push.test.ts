@@ -152,6 +152,19 @@ describe('service worker subscription renewal', () => {
     })
   })
 
+  it('does not recreate a browser subscription after the visitor turns notifications off', async () => {
+    const sw = loadWorker({
+      meta: {
+        paused: true,
+        publicKey: 'BAAA',
+        rotateUrl: 'https://api.vbizme.com/api/v1/public/push/rotate',
+        endpoint: 'https://push.example/old-endpoint',
+      },
+    })
+    await sw.dispatch('pushsubscriptionchange', { oldSubscription: null, newSubscription: null })
+    expect(sw.fetchMock).not.toHaveBeenCalled()
+  })
+
   it('keeps the push meta cache when a new worker activates (deploys must not break renewal)', async () => {
     const sw = loadWorker({ meta: { publicKey: 'BAAA' } })
     await sw.dispatch('activate', {})

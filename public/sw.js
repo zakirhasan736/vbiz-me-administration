@@ -401,6 +401,8 @@ self.addEventListener('pushsubscriptionchange', (event) => {
   event.waitUntil(
     (async () => {
       const meta = await readPushMeta()
+      // The visitor turned notifications off. Do not recreate the browser subscription.
+      if (meta.paused === true) return
       const publicKey = typeof meta.publicKey === 'string' ? meta.publicKey.trim() : ''
       const oldEndpoint = event.oldSubscription?.endpoint || (typeof meta.endpoint === 'string' ? meta.endpoint : '')
       let subscription = event.newSubscription || null

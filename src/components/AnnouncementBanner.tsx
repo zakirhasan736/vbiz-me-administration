@@ -71,24 +71,25 @@ type AnnouncementBannerProps = {
 }
 
 function BackofficeMediaNotice({ item }: { item: Announcement }) {
-  const dispatch = useAppDispatch()
   const dismissed = useIsAnnouncementDismissed(item.id)
   const media = readAnnouncementMedia(item.meta)
   const [open, setOpen] = useState(false)
   const styles = typeStyles[item.type] ?? typeStyles.info
 
-  if (dismissed || !media) return null
+  if (dismissed) return null
 
   return (
     <>
-      <AnnouncementMediaOverlay
-        open={open}
-        title={item.title}
-        body={item.body}
-        url={media.url}
-        kind={media.kind}
-        onClose={() => setOpen(false)}
-      />
+      {media ? (
+        <AnnouncementMediaOverlay
+          open={open}
+          title={item.title}
+          body={item.body}
+          url={media.url}
+          kind={media.kind}
+          onClose={() => setOpen(false)}
+        />
+      ) : null}
       <div
         className={cn(
           'relative z-40 mx-4 mt-4 overflow-hidden rounded-2xl border shadow-sm md:mx-8 lg:mx-auto lg:max-w-7xl',
@@ -99,19 +100,20 @@ function BackofficeMediaNotice({ item }: { item: Announcement }) {
           <div className="min-w-0 flex-1">
             <p className="text-[10px] font-black tracking-wider uppercase opacity-70">{item.title || 'Announcement'}</p>
             <p className="mt-0.5 text-sm leading-snug font-semibold">{item.body}</p>
-            <button
-              type="button"
-              onClick={() => setOpen(true)}
-              className={cn('mt-2 inline-flex items-center rounded-lg px-2 py-1 text-xs font-black', styles.button)}
-            >
-              Click to view
-            </button>
+            {media ? (
+              <button
+                type="button"
+                onClick={() => setOpen(true)}
+                className={cn('mt-2 inline-flex items-center rounded-lg px-2 py-1 text-xs font-black', styles.button)}
+              >
+                Click to view
+              </button>
+            ) : null}
           </div>
           <button
             type="button"
             onClick={() => {
               dismissAnnouncementEverywhere(item.id)
-              dispatch(clearActiveAnnouncementBannerCache())
             }}
             className={cn('shrink-0 rounded-xl p-1.5 transition-colors', styles.button)}
             aria-label="Dismiss announcement"
@@ -177,7 +179,7 @@ export default function AnnouncementBanner({ enabled = true }: AnnouncementBanne
     if (!audiences.length) return
 
     const seen = new Set<string>()
-    const toSeed = [...(data?.inbox ?? []), ...(banner ? [banner] : [])]
+    const toSeed = [...(data?.inbox ?? []), ...(data?.cardBanners ?? []), ...(banner ? [banner] : [])]
     for (const item of toSeed) {
       if (!item?.id || !item.title?.trim() || seen.has(item.id)) continue
       seen.add(item.id)
@@ -213,13 +215,16 @@ export default function AnnouncementBanner({ enabled = true }: AnnouncementBanne
     }
   }, [enabled, data, banner, ownerMode, role])
 
+  const cardBanners = (data?.cardBanners ?? []).filter(
+    (item) => isRenderableBanner(item) && item.id !== banner?.id && !isAnnouncementUserDismissed(item.id)
+  )
   const mediaInbox = (data?.inbox ?? []).filter((item) => {
-    if (!item?.id || item.id === banner?.id) return false
+    if (!item?.id || item.id === banner?.id || cardBanners.some((bannerItem) => bannerItem.id === item.id)) return false
     if (isAnnouncementUserDismissed(item.id)) return false
     return Boolean(readAnnouncementMedia(item.meta))
   })
 
-  if (!enabled || ((!banner || dismissed) && mediaInbox.length === 0)) {
+  if (!enabled || ((!banner || dismissed) && mediaInbox.length === 0 && cardBanners.length === 0)) {
     return null
   }
 
@@ -275,6 +280,9 @@ export default function AnnouncementBanner({ enabled = true }: AnnouncementBanne
           </div>
         </div>
       ) : null}
+      {cardBanners.map((item) => (
+        <BackofficeMediaNotice key={item.id} item={item} />
+      ))}
       {mediaInbox.map((item) => (
         <BackofficeMediaNotice key={item.id} item={item} />
       ))}

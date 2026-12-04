@@ -46,14 +46,14 @@ describe('unsubscribeFromCard', () => {
     localStorage.clear()
   })
 
-  it("keeps the browser subscription on a card owner's device so owner alerts keep arriving", async () => {
+  it('turns off the browser push subscription even on a card owner device', async () => {
     const { unsubscribe } = installFakePush()
     localStorage.setItem(OWNER_PUSH_OK_KEY, String(Date.now()))
     expect(isOwnerPushDevice()).toBe(true)
 
     await unsubscribeFromCard('my-card')
 
-    expect(unsubscribe).not.toHaveBeenCalled()
+    expect(unsubscribe).toHaveBeenCalledTimes(1)
   })
 
   it('still fully unsubscribes a visitor browser after its last card follow is turned off', async () => {

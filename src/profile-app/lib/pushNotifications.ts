@@ -78,6 +78,21 @@ export const PUSH_WORKER_META_CACHE = 'vbiz-owner-push-meta'
  * renews the push endpoint (`pushsubscriptionchange`): the VAPID key to resubscribe, the
  * public rotate URL, and the endpoint the server currently has. No back office needed.
  */
+/** Stop the service worker from recreating a push subscription after Unfollow. */
+export async function pausePushForWorker(): Promise<void> {
+  if (typeof caches === 'undefined') return
+  try {
+    const cache = await caches.open(PUSH_WORKER_META_CACHE)
+    const json = (value: unknown) =>
+      new Response(JSON.stringify(value), { headers: { 'Content-Type': 'application/json' } })
+    await cache.put('/__vbiz_push_meta', json({ paused: true }))
+    await cache.delete('/__vbiz_owner_vapid')
+    await cache.delete('/__vbiz_owner_reregister')
+  } catch {
+    /* best effort */
+  }
+}
+
 export async function rememberPushForWorker(subscription: PushSubscription, publicKey: string): Promise<void> {
   if (typeof caches === 'undefined') return
   try {
@@ -893,18 +908,13 @@ export async function unsubscribeFromCard(cardSlug: string) {
   invalidateCardPushStatus(cardSlug)
   markNotificationDeclinedForCard(cardSlug)
 
-  // Keep the browser PushSubscription if this endpoint still follows other cards.
+  // This browser still follows another card, so the shared push subscription stays.
   if (hasOtherActiveFollows(cardSlug)) {
     return
   }
 
-  // Card owner's device: the same subscription delivers owner alerts (contact saved,
-  // repeat visit, 1-on-1). Unsubscribing here killed those until the owner reopened the
-  // back office and it re-registered. Keep it; only the card follow is turned off.
-  if (isOwnerPushDevice()) {
-    return
-  }
-
+  // Turn this browser's notification subscription off. Allow notifications creates a new one.
+  await pausePushForWorker()
   const registration = await getReadyRegistration()
   const subscription = await registration?.pushManager.getSubscription()
   if (subscription) {

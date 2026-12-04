@@ -15,6 +15,7 @@ type Envelope<T> = {
   message: string
   data: T
   inbox?: Announcement[]
+  cardBanners?: Announcement[]
 }
 
 function isInboxOnlyMeta(meta?: Record<string, string>) {
@@ -79,6 +80,7 @@ function normalizeActiveAnnouncementResponse(
 ): ActiveAnnouncementPayload {
   const payload = res.data
   const topInbox = Array.isArray(res.inbox) ? res.inbox.filter(isAnnouncementRow) : []
+  const cardBanners = Array.isArray(res.cardBanners) ? res.cardBanners.filter(isBannerAnnouncement) : []
 
   // Nested { banner, inbox } (brief mid-deploy shape) or accidental envelope-as-data
   if (isActivePayloadShape(payload)) {
@@ -88,6 +90,7 @@ function normalizeActiveAnnouncementResponse(
     return {
       banner: isBannerAnnouncement(nestedBannerCandidate) ? nestedBannerCandidate : null,
       inbox: nestedInbox.length ? nestedInbox : topInbox,
+      cardBanners,
     }
   }
 
@@ -96,6 +99,7 @@ function normalizeActiveAnnouncementResponse(
   return {
     banner,
     inbox: topInbox.length ? topInbox : legacyInbox,
+    cardBanners,
   }
 }
 
