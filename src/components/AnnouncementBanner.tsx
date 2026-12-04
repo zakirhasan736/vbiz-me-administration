@@ -19,7 +19,7 @@ import {
 import type { Announcement, AnnouncementType } from '@/types/announcement'
 import { cn } from '@/utils/cn'
 import { AlertTriangle, CheckCircle2, Info, X } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 
 function isDismissed(id: string): boolean {
   return isAnnouncementUserDismissed(id)
@@ -70,19 +70,12 @@ type AnnouncementBannerProps = {
   enabled?: boolean
 }
 
-function BackofficeMediaNotice({ item, autoOpen }: { item: Announcement; autoOpen: boolean }) {
+function BackofficeMediaNotice({ item }: { item: Announcement }) {
   const dispatch = useAppDispatch()
   const dismissed = useIsAnnouncementDismissed(item.id)
   const media = readAnnouncementMedia(item.meta)
   const [open, setOpen] = useState(false)
-  const autoOpened = useRef(false)
   const styles = typeStyles[item.type] ?? typeStyles.info
-
-  useEffect(() => {
-    if (!autoOpen || dismissed || !media || autoOpened.current) return
-    autoOpened.current = true
-    setOpen(true)
-  }, [autoOpen, dismissed, media])
 
   if (dismissed || !media) return null
 
@@ -162,14 +155,8 @@ export default function AnnouncementBanner({ enabled = true }: AnnouncementBanne
   const banner = isRenderableBanner(bannerCandidate) ? bannerCandidate : null
   const dismissed = useIsAnnouncementDismissed(banner?.id)
   const media = banner && !dismissed ? readAnnouncementMedia(banner.meta) : null
-  const [mediaOpen, setMediaOpen] = useState(false)
-  const autoOpenedId = useRef<string | null>(null)
-
-  useEffect(() => {
-    if (!media || !banner?.id || autoOpenedId.current === banner.id) return
-    autoOpenedId.current = banner.id
-    setMediaOpen(true)
-  }, [banner?.id, media])
+  const [openBannerId, setOpenBannerId] = useState<string | null>(null)
+  const mediaOpen = Boolean(banner && media && openBannerId === banner.id)
 
   const dismissBanner = useCallback(
     (id: string) => {
@@ -250,7 +237,7 @@ export default function AnnouncementBanner({ enabled = true }: AnnouncementBanne
           body={announcement.body}
           url={media.url}
           kind={media.kind}
-          onClose={() => setMediaOpen(false)}
+          onClose={() => setOpenBannerId(null)}
         />
       ) : null}
       {announcement ? (
@@ -270,7 +257,7 @@ export default function AnnouncementBanner({ enabled = true }: AnnouncementBanne
               {media ? (
                 <button
                   type="button"
-                  onClick={() => setMediaOpen(true)}
+                  onClick={() => setOpenBannerId(announcement.id)}
                   className={cn('mt-2 inline-flex items-center rounded-lg px-2 py-1 text-xs font-black', styles.button)}
                 >
                   Click to view
@@ -288,8 +275,8 @@ export default function AnnouncementBanner({ enabled = true }: AnnouncementBanne
           </div>
         </div>
       ) : null}
-      {mediaInbox.map((item, index) => (
-        <BackofficeMediaNotice key={item.id} item={item} autoOpen={index === 0 && !media} />
+      {mediaInbox.map((item) => (
+        <BackofficeMediaNotice key={item.id} item={item} />
       ))}
     </>
   )

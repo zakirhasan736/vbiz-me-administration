@@ -15,7 +15,7 @@ import {
 import type { Announcement, AnnouncementType } from '@/types/announcement'
 import { cn } from '@/utils/cn'
 import { AlertTriangle, CheckCircle2, ChevronDown, ChevronUp, Info, X } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 
 const typeStyles: Record<AnnouncementType, { wrap: string; icon: string; button: string; Icon: typeof Info }> = {
   info: {
@@ -194,14 +194,6 @@ export default function PublicAnnouncementBanner({ profileId, placement = 'chrom
   const globalMedia = visibleGlobal ? readAnnouncementMedia(visibleGlobal.meta) : null
   const cardMedia = visibleCard ? readAnnouncementMedia(visibleCard.meta) : null
   const [openMediaId, setOpenMediaId] = useState<string | null>(null)
-  const autoOpenedId = useRef<string | null>(null)
-  const autoMediaId = globalMedia ? visibleGlobal?.id : cardMedia ? visibleCard?.id : null
-
-  useEffect(() => {
-    if (!autoMediaId || autoOpenedId.current === autoMediaId) return
-    autoOpenedId.current = autoMediaId
-    setOpenMediaId(autoMediaId)
-  }, [autoMediaId])
 
   const openBanner =
     openMediaId && openMediaId === visibleGlobal?.id

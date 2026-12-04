@@ -10,7 +10,7 @@ import {
   useGetPublicProfileTeamNoticeQuery,
 } from '@/redux/features/publicAnnouncements/publicAnnouncements.api'
 import { X } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 
 type Props = {
   embedded?: boolean
@@ -20,7 +20,7 @@ type Props = {
 }
 
 /**
- * After intro skip / end, show the latest active owner/corporate card notice once per 24 hours.
+ * After intro skip / end, show the card notice as a banner. The popup stays closed until Click to view.
  */
 export function CardNoticeAfterIntro({ embedded, profileSlug, ownerName }: Props) {
   const intro = useProfileIntroContextOptional()
@@ -43,9 +43,7 @@ export function CardNoticeAfterIntro({ embedded, profileSlug, ownerName }: Props
   const mediaUrl = notice?.mediaUrl?.trim() || ''
   const mediaKind = notice?.mediaKind
   const hasMedia = Boolean(mediaUrl && (mediaKind === 'audio' || mediaKind === 'video' || mediaKind === 'gif'))
-  const [mediaOpen, setMediaOpen] = useState(false)
-  const [mediaCollapsed, setMediaCollapsed] = useState(false)
-  const autoOpenedId = useRef<string | null>(null)
+  const [openNoticeId, setOpenNoticeId] = useState<string | null>(null)
 
   const eligible =
     !embedded &&
@@ -56,15 +54,8 @@ export function CardNoticeAfterIntro({ embedded, profileSlug, ownerName }: Props
     !intro?.showPreloader &&
     Boolean(profileId)
 
-  const open = Boolean(eligible && noticeId && dismissedId !== noticeId && !hasMedia)
-
-  useEffect(() => {
-    if (!eligible || !hasMedia || !noticeId || dismissedId === noticeId) return
-    if (autoOpenedId.current === noticeId) return
-    autoOpenedId.current = noticeId
-    setMediaCollapsed(false)
-    setMediaOpen(true)
-  }, [eligible, hasMedia, noticeId, dismissedId])
+  const visible = Boolean(eligible && notice && noticeId && dismissedId !== noticeId)
+  const popupOpen = Boolean(visible && noticeId && openNoticeId === noticeId)
 
   const handleClose = async () => {
     if (noticeId) setDismissedId(noticeId)
@@ -78,47 +69,51 @@ export function CardNoticeAfterIntro({ embedded, profileSlug, ownerName }: Props
 
   return (
     <>
-      {hasMedia && notice && mediaKind && eligible && dismissedId !== notice.id ? (
+      {visible && notice ? (
         <>
-          <AnnouncementMediaOverlay
-            open={mediaOpen}
-            title={ownerName ? `Notice · ${ownerName}` : 'Notice'}
-            body={notice.text}
-            url={mediaUrl}
-            kind={mediaKind}
-            onClose={() => {
-              setMediaOpen(false)
-              setMediaCollapsed(true)
-            }}
-          />
-          {mediaCollapsed ? (
-            <div className="pointer-events-none fixed inset-x-0 top-3 z-40 flex justify-center px-3">
-              <div className="pointer-events-auto flex w-full max-w-lg items-start gap-2 rounded-2xl border border-sky-200 bg-sky-50 px-3 py-2 text-sky-950 shadow-lg">
-                <div className="min-w-0 flex-1">
-                  <p className="text-[10px] font-black tracking-wider uppercase opacity-70">Announcement</p>
-                  <p className="mt-0.5 line-clamp-2 text-sm font-semibold">{notice.text}</p>
-                  <button
-                    type="button"
-                    onClick={() => setMediaOpen(true)}
-                    className="mt-2 rounded-lg px-2 py-1 text-xs font-black text-sky-700 hover:bg-sky-100"
-                  >
-                    Click to view
-                  </button>
-                </div>
+          {hasMedia && mediaKind ? (
+            <AnnouncementMediaOverlay
+              open={popupOpen}
+              title={ownerName ? `Notice · ${ownerName}` : 'Notice'}
+              body={notice.text}
+              url={mediaUrl}
+              kind={mediaKind}
+              onClose={() => setOpenNoticeId(null)}
+            />
+          ) : null}
+          <div className="pointer-events-none fixed inset-x-0 top-3 z-40 flex justify-center px-3">
+            <div className="pointer-events-auto flex w-full max-w-lg items-start gap-2 rounded-2xl border border-sky-200 bg-sky-50 px-3 py-2 text-sky-950 shadow-lg">
+              <div className="min-w-0 flex-1">
+                <p className="text-[10px] font-black tracking-wider uppercase opacity-70">Announcement</p>
+                <p className="mt-0.5 line-clamp-2 text-sm font-semibold">{notice.text}</p>
                 <button
                   type="button"
-                  onClick={() => void handleClose()}
-                  className="rounded-xl p-1.5 text-sky-700 hover:bg-sky-100"
-                  aria-label="Dismiss announcement"
+                  onClick={() => {
+                    if (noticeId) setOpenNoticeId(noticeId)
+                  }}
+                  className="mt-2 rounded-lg px-2 py-1 text-xs font-black text-sky-700 hover:bg-sky-100"
                 >
-                  <X className="h-4 w-4" />
+                  Click to view
                 </button>
               </div>
+              <button
+                type="button"
+                onClick={() => void handleClose()}
+                className="rounded-xl p-1.5 text-sky-700 hover:bg-sky-100"
+                aria-label="Dismiss announcement"
+              >
+                <X className="h-4 w-4" />
+              </button>
             </div>
-          ) : null}
+          </div>
         </>
       ) : null}
-      <CardNoticeModal open={open} notice={notice ?? null} ownerName={ownerName} onClose={() => void handleClose()} />
+      <CardNoticeModal
+        open={popupOpen && !hasMedia}
+        notice={notice ?? null}
+        ownerName={ownerName}
+        onClose={() => setOpenNoticeId(null)}
+      />
     </>
   )
 }
