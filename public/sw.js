@@ -216,6 +216,7 @@ function normalizePushPayload(raw) {
     speakLine: raw.speakLine || '',
     profileId: raw.profile_id ?? raw.profileId ?? null,
     type: raw.type || '',
+    eventId: firstNonEmpty(raw.eventId, raw.event_id),
   }
 }
 
@@ -611,7 +612,10 @@ self.addEventListener('push', (event) => {
       }
       payload = normalizePushPayload(payload)
       const meetingAlert = payload.type === 'meeting_alert'
-      const tag = `vbiz-${payload.slug || payload.profileId || 'general'}-${payload.type || 'update'}`
+      const ownerAlert = OWNER_PUSH_TYPES.has(String(payload.type || ''))
+      const tagBase = `vbiz-${payload.slug || payload.profileId || 'general'}-${payload.type || 'update'}`
+      // Same event replaces itself. A different lead (different event id) stays as its own alert.
+      const tag = payload.eventId ? `${tagBase}-${payload.eventId}` : tagBase
 
       // Nothing before showNotification may stop it: iOS/Chrome treat a push that shows no
       // notification as abuse and can revoke the subscription.
@@ -650,7 +654,7 @@ self.addEventListener('push', (event) => {
         body: copy.body,
         data: richPayload,
         tag,
-        requireInteraction: meetingAlert,
+        requireInteraction: ownerAlert,
         silent: false,
         ...(icon ? { icon, badge: icon } : {}),
       }
@@ -663,7 +667,7 @@ self.addEventListener('push', (event) => {
           ...(icon ? { image: icon } : {}),
           renotify: true,
           // Android: buzz like a message alert (stronger for owner / meeting alerts).
-          vibrate: meetingAlert ? [200, 100, 200, 100, 300] : [200, 100, 200],
+          vibrate: ownerAlert ? [200, 100, 200, 100, 300] : [200, 100, 200],
           actions: [
             { action: 'open', title: payload.type === 'meeting_alert' ? 'Open meeting' : 'Open card' },
             { action: 'dismiss', title: 'Dismiss' },
