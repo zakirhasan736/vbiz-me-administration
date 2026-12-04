@@ -440,6 +440,8 @@ export default function TeamVCardsView() {
                   audience: options.onlyBackoffice ? 'savers' : 'all',
                   targetProfileId: noticeCard.id,
                   onlyBackoffice: options.onlyBackoffice,
+                  mediaUrl: options.mediaUrl,
+                  mediaKind: options.mediaKind,
                   deliver: !options.onlyBackoffice,
                 }).unwrap()
               } else {

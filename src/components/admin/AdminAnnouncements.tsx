@@ -12,6 +12,7 @@ import {
 } from '@/components/admin/AdminAnnouncementsSkeleton'
 import ProfileOwnerPicker, { type ProfileOwnerSelection } from '@/components/admin/ProfileOwnerPicker'
 import { ScheduleMeetingModal } from '@/components/admin/ScheduleMeetingModal'
+import { MediaFileUploader } from '@/components/media/MediaFileUploader'
 import { describeAnnouncementAudience } from '@/lib/announcementAudience'
 import {
   announcementListStatusLabel,
@@ -21,6 +22,7 @@ import {
   isUpcomingAnnouncement,
   isWarningListItem,
 } from '@/lib/announcementListFilters'
+import { announcementMediaKindFromFile, type AnnouncementMediaKind } from '@/lib/announcementMedia'
 import { notifyOwners } from '@/lib/notifications'
 import { meetLinkLabel } from '@/lib/scheduleMeetingNotifications'
 import { submitScheduleMeeting } from '@/lib/submitScheduleMeeting'
@@ -103,12 +105,18 @@ type BannerDraft = {
   text: string
   type: AnnouncementType
   targetType: 'all' | 'specific'
+  mediaUrl: string
+  mediaKind: AnnouncementMediaKind | ''
+  mediaName: string
 }
 
 const EMPTY_BANNER_DRAFT: BannerDraft = {
   text: '',
   type: 'info',
   targetType: 'all',
+  mediaUrl: '',
+  mediaKind: '',
+  mediaName: '',
 }
 
 export default function AdminAnnouncements() {
@@ -147,6 +155,15 @@ export default function AdminAnnouncements() {
       text: bannerDraft?.text ?? liveAnnouncement?.body ?? '',
       type: bannerDraft?.type ?? liveAnnouncement?.type ?? 'info',
       targetType: bannerDraft?.targetType ?? liveAnnouncement?.targetType ?? 'all',
+      mediaUrl: bannerDraft?.mediaUrl ?? liveAnnouncement?.meta?.mediaUrl ?? '',
+      mediaKind:
+        bannerDraft?.mediaKind ??
+        (liveAnnouncement?.meta?.mediaKind === 'audio' ||
+        liveAnnouncement?.meta?.mediaKind === 'video' ||
+        liveAnnouncement?.meta?.mediaKind === 'gif'
+          ? liveAnnouncement.meta.mediaKind
+          : ''),
+      mediaName: bannerDraft?.mediaName ?? '',
       ...patch,
     })
   }
@@ -162,7 +179,17 @@ export default function AdminAnnouncements() {
 
   const editAnnouncement = (notice: Announcement) => {
     const audience = describeAnnouncementAudience(notice)
-    setBannerDraft({ text: notice.body, type: notice.type, targetType: notice.targetType })
+    setBannerDraft({
+      text: notice.body,
+      type: notice.type,
+      targetType: notice.targetType,
+      mediaUrl: notice.meta?.mediaUrl || '',
+      mediaKind:
+        notice.meta?.mediaKind === 'audio' || notice.meta?.mediaKind === 'video' || notice.meta?.mediaKind === 'gif'
+          ? notice.meta.mediaKind
+          : '',
+      mediaName: '',
+    })
     setOnlyBackoffice(notice.meta?.showPublic !== '1')
     setStartsAtLocal(notice.startsAt ? toDateTimeLocalValue(notice.startsAt) : '')
     setBannerOwner(
@@ -266,7 +293,7 @@ export default function AdminAnnouncements() {
         : undefined
       const nextMeta = Object.fromEntries(
         Object.entries(existingMeta || {}).filter(
-          ([key]) => !['showPublic', 'sendPush', 'profileId', 'onlyBackoffice'].includes(key)
+          ([key]) => !['showPublic', 'sendPush', 'profileId', 'onlyBackoffice', 'mediaUrl', 'mediaKind'].includes(key)
         )
       )
       if (onlyBackoffice) {
@@ -279,6 +306,12 @@ export default function AdminAnnouncements() {
       }
       if (announcementTargetType === 'specific' && bannerOwner?.profileId) {
         nextMeta.profileId = bannerOwner.profileId
+      }
+      const draftMediaUrl = (bannerDraft?.mediaUrl ?? liveAnnouncement?.meta?.mediaUrl ?? '').trim()
+      const draftMediaKind = bannerDraft?.mediaKind || liveAnnouncement?.meta?.mediaKind || ''
+      if (draftMediaUrl && (draftMediaKind === 'audio' || draftMediaKind === 'video' || draftMediaKind === 'gif')) {
+        nextMeta.mediaUrl = draftMediaUrl
+        nextMeta.mediaKind = draftMediaKind
       }
       const payload = {
         type: announcementType,
@@ -594,6 +627,29 @@ export default function AdminAnnouncements() {
                 onChange={(e) => patchBannerDraft({ text: e.target.value })}
                 placeholder="Platform upgrade notice, warning, or promotional banner…"
                 className="min-h-30 w-full resize-none rounded-xl border border-slate-200/60 bg-slate-50 p-3 text-xs font-semibold outline-none focus:border-indigo-500 dark:border-white/5 dark:bg-slate-900"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <p className="text-[9px] font-black tracking-wider text-slate-400 uppercase">Audio, video, or GIF</p>
+              <MediaFileUploader
+                value={(bannerDraft?.mediaUrl ?? liveAnnouncement?.meta?.mediaUrl) || null}
+                fileName={bannerDraft?.mediaName || null}
+                accept="image/gif,video/*,audio/*"
+                label="Add a GIF, video, or audio file"
+                hint="Optional. Cards and the back office open it in a full-screen popup. Text-only stays a banner."
+                onChange={(next) => {
+                  if (!next?.url) {
+                    patchBannerDraft({ mediaUrl: '', mediaKind: '', mediaName: '' })
+                    return
+                  }
+                  const kind = announcementMediaKindFromFile({ name: next.fileName, type: next.mimeType }, next.url)
+                  if (!kind) {
+                    patchBannerDraft({ mediaUrl: '', mediaKind: '', mediaName: '' })
+                    return
+                  }
+                  patchBannerDraft({ mediaUrl: next.url, mediaKind: kind, mediaName: next.fileName })
+                }}
               />
             </div>
 

@@ -128,6 +128,8 @@ export type MyCardTeamNotice = {
   recipientCount?: number
   createdAt: string
   status: string
+  mediaUrl?: string
+  mediaKind?: 'audio' | 'video' | 'gif'
   /** admin = banner only; owner = visitor popup only. */
   source?: 'admin' | 'owner'
 }

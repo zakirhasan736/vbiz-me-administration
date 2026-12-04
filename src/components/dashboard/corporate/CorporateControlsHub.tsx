@@ -8,7 +8,9 @@ import {
 } from '@/components/dashboard/corporate/CorporateContactSavesPanel'
 import { CorporateLeadNotesRepliesPanel } from '@/components/dashboard/corporate/CorporateLeadNotesRepliesPanel'
 import { VCardTeamCard } from '@/components/dashboard/vcard/VCardTeamCard'
+import { MediaFileUploader } from '@/components/media/MediaFileUploader'
 import { Skeleton } from '@/components/ui/Skeleton'
+import { announcementMediaKindFromFile, type AnnouncementMediaKind } from '@/lib/announcementMedia'
 import { isNewCardHighlight, newCardHighlightLabel } from '@/lib/cardHighlight'
 import { noticeForCard, noticeTypeFromTeamNotice } from '@/lib/cardNotice'
 import { isOwnerCardLocked, SUSPENDED_CARD_MESSAGE } from '@/lib/cardStatus'
@@ -135,6 +137,9 @@ export function CorporateControlsHub({
     'info'
   )
   const [broadcastCardFilter, setBroadcastCardFilter] = useState('')
+  const [broadcastMediaUrl, setBroadcastMediaUrl] = useState('')
+  const [broadcastMediaKind, setBroadcastMediaKind] = useState<AnnouncementMediaKind | ''>('')
+  const [broadcastMediaName, setBroadcastMediaName] = useState('')
   const [alert, setAlert] = useState<{ title: string; description: string } | null>(null)
   const [deleteBroadcastId, setDeleteBroadcastId] = useState<string | null>(null)
 
@@ -259,8 +264,14 @@ export function CorporateControlsHub({
         type: newBroadcastType,
         audience: newBroadcastAudience,
         targetProfileId: resolvedBroadcastCardFilter,
+        ...(broadcastMediaUrl && broadcastMediaKind
+          ? { mediaUrl: broadcastMediaUrl, mediaKind: broadcastMediaKind }
+          : {}),
       }).unwrap()
       setNewBroadcastText('')
+      setBroadcastMediaUrl('')
+      setBroadcastMediaKind('')
+      setBroadcastMediaName('')
       if (!broadcastCardFilter) setBroadcastCardFilter(resolvedBroadcastCardFilter)
       const cardLabel = cardNameById.get(resolvedBroadcastCardFilter) || 'selected card'
       setAlert({
@@ -495,6 +506,35 @@ export function CorporateControlsHub({
                     <option value="system">Critical alert</option>
                     <option value="broadcast">Announcement</option>
                   </select>
+                </div>
+                <div className="space-y-1.5 lg:col-span-12">
+                  <p className="text-[10px] font-black tracking-wider text-slate-400 uppercase">Audio, video, or GIF</p>
+                  <MediaFileUploader
+                    value={broadcastMediaUrl || null}
+                    fileName={broadcastMediaName || null}
+                    accept="image/gif,video/*,audio/*"
+                    disabled={broadcastTargetLocked}
+                    label="Add a GIF, video, or audio file"
+                    hint="Optional. The card opens it in a full-screen popup. Text-only notices stay as a banner."
+                    onChange={(next) => {
+                      if (!next?.url) {
+                        setBroadcastMediaUrl('')
+                        setBroadcastMediaKind('')
+                        setBroadcastMediaName('')
+                        return
+                      }
+                      const kind = announcementMediaKindFromFile({ name: next.fileName, type: next.mimeType }, next.url)
+                      if (!kind) {
+                        setBroadcastMediaUrl('')
+                        setBroadcastMediaKind('')
+                        setBroadcastMediaName('')
+                        return
+                      }
+                      setBroadcastMediaUrl(next.url)
+                      setBroadcastMediaKind(kind)
+                      setBroadcastMediaName(next.fileName)
+                    }}
+                  />
                 </div>
                 <button
                   type="submit"
