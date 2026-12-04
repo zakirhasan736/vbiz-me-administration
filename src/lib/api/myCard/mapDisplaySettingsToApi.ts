@@ -192,16 +192,39 @@ export function mapDisplaySettingsToApiSettings(
   return settings
 }
 
-const EXTRA_FIELD_ICONS = ['Link', 'Phone', 'Mail', 'Location'] as const
+export const EXTRA_FIELD_ICON_OPTIONS = [
+  { value: 'Link', label: '🔗 Link' },
+  { value: 'Phone', label: '📱 Phone' },
+  { value: 'Mail', label: '✉️ Mail' },
+  { value: 'Location', label: '📍 Location' },
+  { value: 'License', label: '🪪 License' },
+  { value: 'Website', label: '🌐 Website' },
+  { value: 'WhatsApp', label: '💬 WhatsApp' },
+  { value: 'Company', label: '🏢 Company' },
+  { value: 'User', label: '👤 User' },
+  { value: 'Calendar', label: '📅 Calendar' },
+  { value: 'Award', label: '🏆 Award' },
+  { value: 'Id', label: '#️⃣ ID' },
+] as const
+
+const EXTRA_FIELD_ICONS = EXTRA_FIELD_ICON_OPTIONS.map((option) => option.value)
 
 export function normalizeExtraFieldIcon(icon: unknown): string {
   const raw = String(icon ?? '').trim()
   if (!raw) return 'Link'
   if ((EXTRA_FIELD_ICONS as readonly string[]).includes(raw)) return raw
   const lower = raw.toLowerCase()
-  if (lower.includes('phone')) return 'Phone'
+  if (lower.includes('licen')) return 'License'
+  if (lower.includes('whatsapp')) return 'WhatsApp'
+  if (lower.includes('phone') || lower.includes('tel')) return 'Phone'
   if (lower.includes('mail')) return 'Mail'
   if (lower.includes('location') || lower.includes('map') || lower.includes('pin')) return 'Location'
+  if (lower.includes('company') || lower.includes('office') || lower.includes('building')) return 'Company'
+  if (lower.includes('user') || lower.includes('person')) return 'User'
+  if (lower.includes('calendar') || lower.includes('date')) return 'Calendar'
+  if (lower.includes('award') || lower.includes('certificate') || lower.includes('badge')) return 'Award'
+  if (lower.includes('website') || lower.includes('globe')) return 'Website'
+  if (lower === 'id' || lower.includes('hash')) return 'Id'
   return 'Link'
 }
 

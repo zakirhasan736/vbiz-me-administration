@@ -40,6 +40,33 @@ describe('pasted feature media URLs on the public card', () => {
     expect(host.querySelector('img')).toBeNull()
   })
 
+  it('autoplays a mission video only as a muted inline file', () => {
+    const host = render(
+      <PositionedFeatureMedia
+        src="https://cdn.example.com/mission.mp4"
+        alt="Mission"
+        className="w-full"
+        playWhileVisible
+      />
+    )
+    const video = host.querySelector('video')
+    expect(video?.getAttribute('src')).toBe('https://cdn.example.com/mission.mp4')
+    expect(video?.muted).toBe(true)
+    expect(video?.loop).toBe(true)
+    expect(video?.playsInline).toBe(true)
+    expect(host.querySelector('img')).toBeNull()
+  })
+
+  it('starts a mission YouTube embed muted', () => {
+    const host = render(
+      <PositionedFeatureMedia src="https://youtu.be/GghZCyc_fnU" alt="Mission" className="w-full" playWhileVisible />
+    )
+    const src = host.querySelector('iframe')?.getAttribute('src') ?? ''
+    expect(src).toContain('autoplay=1')
+    expect(src).toContain('mute=1')
+    expect(host.querySelector('video')).toBeNull()
+  })
+
   it('shows a pasted image link, including extensionless CDN images', () => {
     const src = 'https://images.unsplash.com/photo-1550684848-fac1c5b4e853?auto=format&w=1200'
     const host = render(<FeaturedCardMedia src={src} alt="Team photo" />)

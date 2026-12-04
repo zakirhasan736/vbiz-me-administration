@@ -36,6 +36,16 @@ describe('extra fields settings', () => {
     ])
   })
 
+  it('keeps a license icon and maps the British spelling', () => {
+    const parsed = parseExtraFieldsJson(
+      JSON.stringify([
+        { id: 'lic', icon: 'licence', name: 'License', value: 'NM-10442' },
+        { id: 'blank', icon: 'License', name: 'License', value: '   ' },
+      ])
+    )
+    expect(parsed.map((row) => row.icon)).toEqual(['License', 'License'])
+  })
+
   it('writes an empty JSON array when every extra field is removed', () => {
     expect(mapExtraFieldsToApiSettings([])).toEqual({ [EXTRA_FIELDS_SETTING_KEY]: '[]' })
   })

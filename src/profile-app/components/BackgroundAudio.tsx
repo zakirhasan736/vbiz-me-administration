@@ -8,6 +8,7 @@ import {
 } from '@/lib/backgroundAudio/resolveBackgroundAudio'
 import type { ResolvedProfileDesign } from '@/lib/resolvedProfileDesign'
 import { BACKGROUND_MUSIC_AUDIBLE_EVENT } from '@/profile-app/lib/backgroundMusicPlayback'
+import { profileVideoBlocksBackgroundAudio } from '@/profile-app/lib/profileVideoAudioGate'
 import { cn } from '@/utils/cn'
 import type { MyCardBackgroundAudio } from '@interfaces/api/myCard'
 import { Volume2, VolumeX } from 'lucide-react'
@@ -220,6 +221,7 @@ export function BackgroundAudio({ audio, design, embedded = false, readyToPlay =
   }, [readyToPlay])
 
   const playAudibleNow = useCallback(() => {
+    if (profileVideoBlocksBackgroundAudio()) return
     visitorMutedRef.current = false
     audibleBlockedRef.current = false
     mutedRef.current = false

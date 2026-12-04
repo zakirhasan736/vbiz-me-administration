@@ -63,6 +63,7 @@ function MissionContentCard({ item, sectionTitle, accent, idx = 0 }: MissionCont
               src={heroImage}
               alt={item.title.trim() || sectionTitle}
               frame={item.mediaFrame}
+              playWhileVisible
               className="h-auto max-h-[280px] w-full object-contain object-center sm:max-h-[340px] md:max-h-[400px]"
             />
           </div>

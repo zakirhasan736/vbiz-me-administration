@@ -1,5 +1,6 @@
 'use client'
 
+import { EXTRA_FIELD_ICON_OPTIONS } from '@/lib/api/myCard/mapDisplaySettingsToApi'
 import { useVCard } from '@/lib/VCardContext'
 import type { VCardExtraField } from '@/types/vcard'
 import { ListPlus, Plus, Trash2 } from 'lucide-react'
@@ -35,8 +36,8 @@ export function Tab5ExtraFields() {
       <div className="bg-primary-50/50 dark:bg-primary-500/2 border-primary-100 dark:border-primary-500/10 mb-8 rounded-[24px] border p-6">
         <h3 className="text-primary-600 dark:text-primary-400 mb-2 text-lg font-black">Additional Custom Fields</h3>
         <p className="mb-0 text-[14px] leading-relaxed font-medium text-slate-500 dark:text-slate-400">
-          Add any custom fields that appear in your My Info section — custom links, alternative phone numbers, or
-          metadata.
+          Add any custom fields that appear in your My Info section — links, phone, email, location, license, and other
+          details. A license with a number also shows under your name on the home screen. Empty rows stay hidden.
         </p>
       </div>
 
@@ -65,10 +66,11 @@ export function Tab5ExtraFields() {
                       onChange={(e) => updateField(field.id, 'icon', e.target.value)}
                       className={selectClasses}
                     >
-                      <option value="Link">🔗 Link</option>
-                      <option value="Phone">📱 Phone</option>
-                      <option value="Mail">✉️ Mail</option>
-                      <option value="Location">📍 Location</option>
+                      {EXTRA_FIELD_ICON_OPTIONS.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
                     </select>
                     <div className="pointer-events-none absolute inset-y-0 right-5 flex items-center text-slate-500 dark:text-slate-400">
                       <svg className="h-4 w-4 fill-current" viewBox="0 0 20 20">
@@ -85,7 +87,7 @@ export function Tab5ExtraFields() {
                     type="text"
                     value={field.name}
                     onChange={(e) => updateField(field.id, 'name', e.target.value)}
-                    placeholder="e.g. Portfolio"
+                    placeholder={field.icon === 'License' ? 'License' : 'e.g. Portfolio'}
                     className={inputClasses}
                   />
                 </div>
@@ -98,7 +100,7 @@ export function Tab5ExtraFields() {
                       type="text"
                       value={field.value}
                       onChange={(e) => updateField(field.id, 'value', e.target.value)}
-                      placeholder="e.g. https://..."
+                      placeholder={field.icon === 'License' ? 'e.g. NM-10442' : 'e.g. https://...'}
                       className={inputClasses}
                     />
                     <button

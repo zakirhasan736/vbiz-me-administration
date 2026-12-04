@@ -82,7 +82,6 @@ export function ProfileSection() {
                     muted
                     playsInline
                     autoPlay
-                    loop
                     aria-label={fullName || sectionTitle}
                   />
                 ) : (

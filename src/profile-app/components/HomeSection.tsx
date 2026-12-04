@@ -43,6 +43,7 @@ import { useProfileDisplay } from '../lib/profileDisplayContext'
 import { openVbizmeLogin } from '../lib/profileExternalLinks'
 import {
   buildBentoContactItems,
+  formatHomeLicenseLine,
   formatProfileViewCount,
   resolveGlobalProfession,
   splitDisplayName,
@@ -250,6 +251,7 @@ export const HomeSection = ({ homeHeroProps }: HomeSectionProps) => {
     cardOwnerId,
     cardSlug,
     profileViews,
+    extraFields,
   } = useProfileDisplay()
   const showShare = isVisible('Share Btn') || isVisible('Share')
   const showLanguage = isVisible('Language')
@@ -308,6 +310,7 @@ export const HomeSection = ({ homeHeroProps }: HomeSectionProps) => {
   )
   const professionLine =
     resolveGlobalProfession(personal, isVisible) || (isVisible('MyInfo Company') && personal.company) || ''
+  const licenseLine = formatHomeLicenseLine(extraFields)
 
   const bentoContactItems = useMemo(
     () => buildBentoContactItems(personal, isVisible, field),
@@ -678,6 +681,14 @@ export const HomeSection = ({ homeHeroProps }: HomeSectionProps) => {
                     style={identityColors.professionStyle}
                   >
                     <TypewriterText text={professionLine} delay={500} speed={120} />
+                  </p>
+                ) : null}
+                {licenseLine ? (
+                  <p
+                    className={`vbiz-home-description mx-auto mt-2 text-center text-xs font-semibold tracking-wide sm:mx-0 sm:text-left sm:text-sm ${identityColors.professionClassName}`}
+                    style={identityColors.professionStyle}
+                  >
+                    {licenseLine}
                   </p>
                 ) : null}
 

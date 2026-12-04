@@ -25,6 +25,7 @@ import { useProfileDisplay } from '@/profile-app/lib/profileDisplayContext'
 import { openVbizmeCrm, openVbizmeLogin } from '@/profile-app/lib/profileExternalLinks'
 import {
   cleanProfileFieldValue,
+  formatHomeLicenseLine,
   formatProfileViewCount,
   resolveGlobalProfession,
 } from '@/profile-app/lib/profileHomeData'
@@ -127,8 +128,19 @@ export function ProfileHeaderV2({
   onLanguage,
   embedded,
 }: ProfileHeaderV2Props) {
-  const { personal, social, isVisible, field, socialHref, profileViews, actionButtons, cardOwnerId, cardSlug, design } =
-    useProfileDisplay()
+  const {
+    personal,
+    social,
+    isVisible,
+    field,
+    socialHref,
+    profileViews,
+    actionButtons,
+    cardOwnerId,
+    cardSlug,
+    design,
+    extraFields,
+  } = useProfileDisplay()
   const avatarDisplaySrc = useMemo(
     () => resolveProfileAvatarSrc(avatarVideoUrl, explainerVideoUrl),
     [avatarVideoUrl, explainerVideoUrl]
@@ -139,6 +151,7 @@ export function ProfileHeaderV2({
   const displayName = ownerName?.trim() || personal.fullName?.trim() || ''
   const rawProfession = tagline?.trim() || resolveGlobalProfession(personal, isVisible)
   const designation = rawProfession ? cleanProfileFieldValue(rawProfession) : ''
+  const licenseLine = formatHomeLicenseLine(extraFields)
 
   const showShare = isProfileActionButtonEnabled('share', actionButtons, isVisible)
   const showCrm = isVisible('CRM')
@@ -285,6 +298,14 @@ export function ProfileHeaderV2({
             style={identityColors.professionStyle}
           >
             {designation}
+          </p>
+        ) : null}
+        {licenseLine ? (
+          <p
+            className={`vbiz-home-description mb-0 text-center text-sm font-semibold tracking-wide sm:mb-4 sm:text-left ${identityColors.professionClassName}`}
+            style={identityColors.professionStyle}
+          >
+            {licenseLine}
           </p>
         ) : null}
 
