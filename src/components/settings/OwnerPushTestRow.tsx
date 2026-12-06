@@ -7,6 +7,7 @@ import {
   readNotificationPermission,
   shouldShowIosHomeScreenPushGuide,
 } from '@/lib/push/iosPushGuidance'
+import { detectBrowser, detectDevice, notificationDisplayTips } from '@/lib/push/notificationDisplayTips'
 import { sendOwnerTestPush } from '@/lib/push/registerOwnerPush'
 import { canPromptInstall, deviceAppMode, promptInstall, subscribeInstallPrompt } from '@/lib/pwa/installPrompt'
 import { cn } from '@/utils/cn'
@@ -19,6 +20,15 @@ const subscribeNoop = () => () => {}
 const isDesktopDevice = () => !isIosDevice() && !isAndroidDevice() && !/Mobile/i.test(window.navigator.userAgent)
 
 type Status = { tone: 'info' | 'success' | 'error'; text: string } | null
+
+const readDisplayTips = () =>
+  notificationDisplayTips(
+    detectDevice(window.navigator.userAgent, window.navigator.platform, window.navigator.maxTouchPoints),
+    detectBrowser(window.navigator.userAgent, deviceAppMode() === 'home_screen_app')
+  )
+const NO_TIPS = { title: '', steps: [] as string[] }
+let cachedTips: ReturnType<typeof readDisplayTips> | null = null
+const displayTipsSnapshot = () => (cachedTips ??= readDisplayTips())
 
 /**
  * Settings → Notifications: lets the owner confirm lock-screen alerts work on this device.
@@ -35,6 +45,8 @@ export function OwnerPushTestRow() {
   const canInstall = useSyncExternalStore(subscribeInstallPrompt, canPromptInstall, () => false)
   const appMode = useSyncExternalStore(subscribeNoop, deviceAppMode, () => 'browser' as const)
   const permission = useSyncExternalStore(subscribeNoop, readNotificationPermission, () => 'default' as const)
+  const tips = useSyncExternalStore(subscribeNoop, displayTipsSnapshot, () => NO_TIPS)
+  const [tipsOpen, setTipsOpen] = useState(false)
   const timer = useRef<number | undefined>(undefined)
 
   useEffect(() => () => window.clearInterval(timer.current), [])
@@ -63,6 +75,8 @@ export function OwnerPushTestRow() {
         return
       }
       startCountdown(result.delaySeconds)
+      // Open the checklist so anyone whose alert lands silently in Notification Center sees the fix.
+      setTipsOpen(true)
       setStatus({
         tone: 'success',
         text: `Test alert on its way in ${result.delaySeconds} seconds. Lock your phone or close vBiz Me now — it should appear on your lock screen.${
@@ -133,6 +147,26 @@ export function OwnerPushTestRow() {
           → System → &quot;Continue running background apps when Google Chrome is closed&quot;. On Mac, keep Chrome open
           in the Dock (close windows, don&apos;t quit).
         </p>
+      ) : null}
+
+      {tips.steps.length ? (
+        <details
+          open={tipsOpen}
+          onToggle={(event) => setTipsOpen((event.currentTarget as HTMLDetailsElement).open)}
+          className="mt-3 rounded-xl border border-sky-200/80 bg-sky-50 px-3 py-2 text-xs text-sky-900 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-100"
+        >
+          <summary className="cursor-pointer font-bold">
+            Alert didn’t pop up on screen? (only a badge or Notification Center) — {tips.title}
+          </summary>
+          <ol className="mt-2 list-decimal space-y-1 pl-5 font-medium">
+            {tips.steps.map((step) => (
+              <li key={step}>{step}</li>
+            ))}
+          </ol>
+          <p className="mt-2 font-medium opacity-80">
+            Then press “Send test alert” again. These are your device’s own settings; vBiz Me can’t change them for you.
+          </p>
+        </details>
       ) : null}
 
       {status ? (
