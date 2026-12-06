@@ -65,6 +65,8 @@ export type CreateCrmEventPayload = {
   guestUserDataId?: string | null
   recipientLeadIds?: string[]
   timezone?: string
+  /** Send immediately instead of at date/time. */
+  sendNow?: boolean
 }
 
 export type UpdateCrmEventPayload = Partial<CreateCrmEventPayload>

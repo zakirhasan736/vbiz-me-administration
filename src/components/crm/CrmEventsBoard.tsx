@@ -222,7 +222,9 @@ export function CrmEventsBoard({
       const body = buildCreateCrmEventPayload(payload)
       const created = await createEvent(body).unwrap()
       notify.success(
-        'Wish & outreach scheduled. Email sends at the date/time you set; you get a CRM confirmation then.'
+        payload.sendNow
+          ? 'Wish sent. Your leads are getting the email and text now.'
+          : 'Wish scheduled. It sends automatically at the date and time you picked.'
       )
       // Modal auto-closes after success confirmation; keep open on error.
       return created
