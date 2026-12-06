@@ -19,6 +19,8 @@ export type CreateCrmEventSubmitPayload = {
   recipientLeadIds?: string[]
   /** IANA USA timezone for scheduled send (default America/New_York). */
   timezone?: string
+  /** Send immediately instead of at date/time. */
+  sendNow?: boolean
 }
 
 export function buildCreateCrmEventPayload(payload: CreateCrmEventSubmitPayload): CreateCrmEventPayload {
@@ -52,6 +54,7 @@ export function buildCreateCrmEventPayload(payload: CreateCrmEventSubmitPayload)
     recipientEmail,
     recipientName,
     timezone,
+    ...(payload.sendNow ? { sendNow: true } : {}),
     ...(leadIds[0] ? { guestUserDataId: leadIds[0] } : {}),
     ...(leadIds.length ? { recipientLeadIds: leadIds } : {}),
   }
