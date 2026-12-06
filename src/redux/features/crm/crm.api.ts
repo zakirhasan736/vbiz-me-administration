@@ -208,6 +208,9 @@ export type LeadEventRow = {
   date: string
   time: string
   startsAt: string
+  timezone?: string | null
+  /** When the wish actually went out; null while it is still waiting. */
+  sentAt?: string | null
   status: string
   description: string | null
   recipientName: string | null
