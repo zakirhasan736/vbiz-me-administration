@@ -31,6 +31,8 @@ export type CrmEvent = {
   time: string
   startsAt: string
   timezone?: string
+  /** When the wish actually went out; null while it is still waiting. */
+  sentAt?: string | null
   status: CrmEventStatus
   description?: string | null
   scope: MeetingScope

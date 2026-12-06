@@ -132,3 +132,18 @@ export function viewerTimeZone(): string {
     return 'UTC'
   }
 }
+
+const US_ZONE_LABELS: Record<string, string> = {
+  'America/New_York': 'Eastern',
+  'America/Chicago': 'Central',
+  'America/Denver': 'Mountain',
+  'America/Los_Angeles': 'Pacific',
+  'America/Phoenix': 'Arizona',
+  'America/Anchorage': 'Alaska',
+  'Pacific/Honolulu': 'Hawaii',
+}
+
+/** "Eastern" for America/New_York; otherwise the zone's city ("Dhaka"). */
+export function zoneLabel(timeZone: string): string {
+  return US_ZONE_LABELS[timeZone] || timeZone.split('/').pop()?.replace(/_/g, ' ') || timeZone
+}

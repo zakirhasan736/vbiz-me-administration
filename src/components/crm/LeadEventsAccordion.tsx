@@ -1,5 +1,6 @@
 'use client'
 
+import { WishSendCountdown } from '@/components/crm/WishSendCountdown'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { type LeadEventRow, useGetCrmLeadEventsQuery } from '@/redux/features/crm/crm.api'
 import { cn } from '@/utils/cn'
@@ -35,7 +36,7 @@ export function LeadEventsAccordion({
   onCreate: () => void
   onOpenItem: (item: LeadEventRow) => void
 }) {
-  const { data: items = [], isLoading, isError, error } = useGetCrmLeadEventsQuery(leadId)
+  const { data: items = [], isLoading, isError, error, refetch } = useGetCrmLeadEventsQuery(leadId)
 
   return (
     <div className="rounded-2xl border border-rose-200/70 bg-rose-50/40 p-3 dark:border-rose-500/20 dark:bg-rose-500/10">
@@ -96,6 +97,16 @@ export function LeadEventsAccordion({
                     {item.date} · {item.time}
                     {item.startsAt ? ` · ${formatWhen(item.startsAt)}` : ''}
                   </p>
+                  {item.startsAt ? (
+                    <WishSendCountdown
+                      compact
+                      startsAt={item.startsAt}
+                      timezone={item.timezone}
+                      status={item.status}
+                      sentAt={item.sentAt}
+                      onDue={() => void refetch()}
+                    />
+                  ) : null}
                   {item.description?.trim() ? (
                     <p className="mt-1 line-clamp-2 text-[11px] font-medium text-slate-600 dark:text-slate-300">
                       {item.description}
