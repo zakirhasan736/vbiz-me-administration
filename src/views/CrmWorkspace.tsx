@@ -242,7 +242,7 @@ export default function CrmWorkspace() {
           cardPicker={isStaff ? 'admin' : 'own'}
           personSearch
           allowedScopes={eventScopes ? [...eventScopes] : undefined}
-          defaultScope="one_to_one"
+          defaultScope={isStaff ? 'global' : 'one_to_one'}
           focusEventId={focusTarget?.tab === 'events' ? focusTarget.id : null}
           onFocusConsumed={() => setFocusTarget(null)}
         />

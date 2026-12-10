@@ -7,6 +7,23 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('@/hooks/redux', () => ({ useAppSelector: () => 'user_1' }))
 vi.mock('@/redux/features/crm/crm.api', () => ({ useGetCrmLeadsQuery: () => ({ data: { items: [] } }) }))
 vi.mock('@/redux/features/profiles/profiles.api', () => ({ useGetProfilesQuery: () => ({ data: { items: [] } }) }))
+vi.mock('@/components/admin/ProfileOwnerPicker', () => ({
+  default: ({ onChange }: { onChange: (next: unknown) => void }) => (
+    <button
+      type="button"
+      onClick={() =>
+        onChange({
+          profileId: 'card_1',
+          hostName: 'Jordan Lee',
+          guestUserDataId: null,
+          ownerEmails: ['owner@example.com'],
+        })
+      }
+    >
+      Pick card
+    </button>
+  ),
+}))
 
 const mounted: Array<{ root: Root; host: HTMLElement }> = []
 const owner = {
@@ -100,6 +117,20 @@ describe('CreateCrmEventModal send timing', () => {
     setValue(host.querySelector('textarea')!, 'Late')
     expect(host.textContent).toContain('That time has already passed')
     expect(button(host, /^Schedule wish$/).disabled).toBe(true)
+  })
+
+  it('enables send now for a single wish when a card is selected without a lead id', () => {
+    const host = render(async () => ({}), {
+      lockOwner: false,
+      initialOwner: null,
+      allowedScopes: ['one_to_one'],
+      defaultScope: 'one_to_one',
+    })
+    setValue(host.querySelector('textarea')!, 'Happy birthday!')
+    expect(button(host, /^Send now$/).disabled).toBe(true)
+    expect(host.textContent).toContain('Choose one lead or one card')
+    act(() => button(host, /^Pick card$/).click())
+    expect(button(host, /^Send now$/).disabled).toBe(false)
   })
 
   it('opens on the calendar slot it was launched from', () => {

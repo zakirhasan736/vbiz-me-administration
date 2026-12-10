@@ -9,18 +9,15 @@ export const CRM_UI_ENABLED = true
 /**
  * Who may use CRM features.
  * Owners (single / corporate / linked member) are never package-gated.
- * Staff need the leads module (super-admin always).
+ * Every admin and super-admin can use CRM, including wish outreach to all leads.
  */
 export function canSessionUseCrm(input: {
   role?: string | null
   allowedModules?: string[] | null
-  /** Ignored for owners — kept for call-site compatibility. */
+  /** Ignored for owners and staff — kept for call-site compatibility. */
   packageAllowsCrm?: boolean
 }): boolean {
-  if (input.role === 'super-admin') return true
-  if (isStaffRole(input.role)) {
-    return (input.allowedModules || []).includes('leads')
-  }
+  if (isStaffRole(input.role)) return true
   return input.role === 'vcard-owner' || input.role === 'corporate-owner'
 }
 

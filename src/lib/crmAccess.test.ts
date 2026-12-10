@@ -6,11 +6,11 @@ describe('CRM session gate', () => {
     expect(CRM_UI_ENABLED).toBe(true)
   })
 
-  it('requires the leads module for staff CRM', () => {
+  it('lets every admin use CRM, including without the leads module', () => {
     expect(canSessionUseCrm({ role: 'super-admin', packageAllowsCrm: false })).toBe(true)
     expect(canSessionUseCrm({ role: 'admin', allowedModules: ['leads'], packageAllowsCrm: false })).toBe(true)
-    expect(canSessionUseCrm({ role: 'admin', allowedModules: ['support'], packageAllowsCrm: false })).toBe(false)
-    expect(canSessionUseCrm({ role: 'admin', allowedModules: [], packageAllowsCrm: false })).toBe(false)
+    expect(canSessionUseCrm({ role: 'admin', allowedModules: ['support'], packageAllowsCrm: false })).toBe(true)
+    expect(canSessionUseCrm({ role: 'admin', allowedModules: [], packageAllowsCrm: false })).toBe(true)
   })
 
   it('does not package-gate CRM for owners', () => {
@@ -23,6 +23,7 @@ describe('CRM session gate', () => {
     expect(canShowCrmEntry({ role: 'vcard-owner', packageAllowsCrm: false })).toBe(true)
     expect(canShowCrmEntry({ role: 'corporate-owner', packageAllowsCrm: false })).toBe(true)
     expect(canShowCrmEntry({ role: 'admin', allowedModules: ['leads'] })).toBe(true)
-    expect(canShowCrmEntry({ role: 'admin', allowedModules: ['support'] })).toBe(false)
+    expect(canShowCrmEntry({ role: 'admin', allowedModules: ['support'] })).toBe(true)
+    expect(canShowCrmEntry({ role: 'admin', allowedModules: [] })).toBe(true)
   })
 })

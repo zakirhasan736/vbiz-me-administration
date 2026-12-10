@@ -230,14 +230,25 @@ function CreateCrmEventModalContent({
   const scheduleInPast = scheduleValid && sendAtMs <= nowMs
   const scheduleReady = sendMode === 'now' || (scheduleValid && !scheduleInPast)
 
-  const canSubmit =
-    scheduleReady &&
-    hasDescription &&
-    (scope === 'global'
+  const audienceReady =
+    scope === 'global'
       ? globalHost.trim().length > 0
       : scope === 'one_to_one'
-        ? Boolean(owner?.guestUserDataId || (lockOwner && owner))
-        : selectedLeadIds.length > 0)
+        ? Boolean(owner?.profileId || owner?.guestUserDataId || (lockOwner && owner))
+        : selectedLeadIds.length > 0
+  // Wish text is the only required content. Image, audio, and video stay optional.
+  const canSubmit = scheduleReady && hasDescription && audienceReady
+  const submitHint = canSubmit
+    ? null
+    : !hasDescription
+      ? 'Write the wish text. Image, audio, and video are optional.'
+      : !audienceReady
+        ? scope === 'one_to_one'
+          ? 'Choose one lead or one card.'
+          : scope === 'group'
+            ? 'Select at least one lead.'
+            : 'Enter who the wish is from.'
+        : 'Pick a future date and time.'
 
   const uploadAttachmentFile = useCallback(
     async (file: File) => {
@@ -672,21 +683,21 @@ function CreateCrmEventModalContent({
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-[10px] font-semibold tracking-wide text-slate-400 uppercase">Description</label>
+                <label className="text-[10px] font-semibold tracking-wide text-slate-400 uppercase">Wish text</label>
                 <textarea
                   required
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   rows={3}
                   maxLength={5000}
-                  placeholder="Add details for this event…"
+                  placeholder="Write the wish. This text is what gets sent."
                   className="w-full resize-y rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-medium text-slate-800 outline-none dark:border-white/10 dark:bg-[#101826] dark:text-white"
                 />
               </div>
 
               <div className="space-y-2">
                 <label className="text-[10px] font-semibold tracking-wide text-slate-400 uppercase">
-                  Attachments (audio, video, or image)
+                  Attachments (optional — image, audio, or video)
                 </label>
                 <input
                   ref={fileRef}
@@ -772,6 +783,11 @@ function CreateCrmEventModalContent({
               </div>
             </div>
 
+            {submitHint ? (
+              <p className="shrink-0 border-t border-slate-100 px-6 pt-3 text-[11px] font-medium text-slate-500 dark:border-white/5 dark:text-slate-400">
+                {submitHint}
+              </p>
+            ) : null}
             <div className="mt-auto flex shrink-0 gap-3 border-t border-slate-100 bg-white px-6 py-4 dark:border-white/5 dark:bg-[#0b1018]">
               <button
                 type="button"
