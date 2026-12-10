@@ -1,9 +1,11 @@
 'use client'
 
+import { AiDropFillZone, type AiFilledResult } from '@/components/AiDropFillZone'
 import { RichTextEditor } from '@/components/editor/RichTextEditor'
 import { MediaFileUploader } from '@/components/media/MediaFileUploader'
 import { MediaSourceActions } from '@/components/MediaSourceActions'
 import { AboutFeaturedMediaFocusEditor } from '@/components/vcard/AboutFeaturedMediaFocusEditor'
+import { GalleryLinkField } from '@/components/vcard/GalleryLinkField'
 import { useAppDispatch } from '@/hooks/redux'
 import {
   getAboutMeDraft,
@@ -13,6 +15,7 @@ import {
   type AboutMeDraft,
 } from '@/lib/aboutMeDraft'
 import { flushAboutMeUpsert } from '@/lib/aboutMePersist'
+import { mapContentFromPayload } from '@/lib/ai/genericTabFill'
 import { peekCanvaReadyImport } from '@/lib/canva/editHandoff'
 import { TAB_REGISTRY } from '@/lib/tabRegistry'
 import { useVCard } from '@/lib/VCardContext'
@@ -60,6 +63,8 @@ export function AboutMeEditorPanel({ cardId }: AboutMeEditorPanelProps) {
         descriptionHtml: data.description || '',
         featuredMediaUrl: canvaUrl || data.featuredMediaUrl || '',
         featuredMediaFocusY: canvaUrl ? null : (data.featuredMediaFocusY ?? null),
+        galleryUrl: data.galleryUrl?.trim() || '',
+        galleryPreview: data.galleryPreview?.url ? data.galleryPreview : null,
       })
       return
     }
@@ -91,15 +96,36 @@ export function AboutMeEditorPanel({ cardId }: AboutMeEditorPanelProps) {
 
   const tabLabel = useResolvedSectionTitle(undefined, TAB_REGISTRY.about_me.label)
 
+  /** AI Auto-fill: About Me is one block — fill the title and the full description. */
+  const applyAiFill = (result: AiFilledResult) => {
+    const content = mapContentFromPayload(result.payload)
+    if (!content) return
+    update({
+      ...(content.title ? { title: content.title } : {}),
+      ...(content.description ? { descriptionHtml: content.description } : {}),
+    })
+  }
+
   return (
     <div className="animate-in fade-in mx-auto flex h-full w-full max-w-7xl flex-col space-y-6 pb-12 duration-500">
       <div className="rounded-3xl border border-violet-100 bg-violet-50/50 p-6 dark:border-violet-500/10 dark:bg-violet-500/2">
         <h3 className="mb-2 text-lg font-black text-violet-600 dark:text-violet-400">{tabLabel}</h3>
         <p className="text-[14px] leading-relaxed font-medium text-slate-500 dark:text-slate-400">
           The section is always labeled About Me on your public card. Your title is the headline under that, followed by
-          the rich description. Featured media can be an image or a video — the public card shows the same file.
+          the rich description. Featured media can be an image or a video — the public card shows the same file. A
+          gallery page link shows that page’s preview image and opens the gallery when a visitor taps it.
         </p>
       </div>
+
+      <AiDropFillZone
+        section="content"
+        profileId={cardId}
+        context={{ tabName: tabLabel || 'About Me', fields: ['title', 'description'] }}
+        currentDraft={{ aboutMe: { title: draft.title, description: draft.descriptionHtml } }}
+        accent="violet"
+        hint="Drop a document or paste your story — AI fills the About Me title and full description"
+        onFilled={applyAiFill}
+      />
 
       <section className="overflow-hidden rounded-4xl border border-slate-200/50 bg-slate-50/50 shadow-sm dark:border-white/5 dark:bg-white/2">
         <div className="flex items-center gap-4 border-b border-slate-200/50 px-4 py-6 sm:px-8 dark:border-white/5">
@@ -159,8 +185,7 @@ export function AboutMeEditorPanel({ cardId }: AboutMeEditorPanelProps) {
             profileId={cardId}
             attachmentType="About Me Featured"
             accept="image/*,video/*"
-            allowUrlPaste={false}
-            hint="Upload an image or a video. The public About Me section shows this same file."
+            hint="Upload a file, paste an image URL, or paste a page link — we use the Open Graph image when the link is not a direct file."
             value={draft.featuredMediaUrl}
             onChange={(next) =>
               update({
@@ -186,6 +211,20 @@ export function AboutMeEditorPanel({ cardId }: AboutMeEditorPanelProps) {
             attachmentType="About Me Featured"
             designTitle={draft.title ? `${draft.title} — About Me` : 'About Me featured'}
             onSelect={(asset) => update({ featuredMediaUrl: asset.url, featuredMediaFocusY: null })}
+          />
+          <GalleryLinkField
+            url={draft.galleryUrl || ''}
+            preview={draft.galleryPreview}
+            onChange={(next) => {
+              const ogImage = next.preview?.image?.trim() || ''
+              const hasFeatured = Boolean(draft.featuredMediaUrl.trim())
+              update({
+                galleryUrl: next.url,
+                galleryPreview: next.preview,
+                // Empty featured media: showcase the gallery page Open Graph image there too.
+                ...(!hasFeatured && ogImage ? { featuredMediaUrl: ogImage, featuredMediaFocusY: null } : {}),
+              })
+            }}
           />
         </div>
       </section>

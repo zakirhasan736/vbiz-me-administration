@@ -1,6 +1,8 @@
 'use client'
 
+import { AnnouncementMediaOverlay } from '@/components/AnnouncementMediaOverlay'
 import type { MyCardTeamNotice } from '@/interfaces/api/myCard'
+import { readAnnouncementMedia } from '@/lib/announcementMedia'
 import { useCardScopeId } from '@/lib/card-scope'
 import { getOrCreateGuestId } from '@/profile-app/lib/guestId'
 import { useProfileNavigation } from '@/profile-app/providers/ProfileNavigationProvider'
@@ -36,13 +38,32 @@ const typeStyles: Record<AnnouncementType, { wrap: string; icon: string; button:
   },
 }
 
-function isShowPublicBanner(value: Announcement | null | undefined): value is Announcement {
+function isAnnouncementRow(value: Announcement | null | undefined): value is Announcement {
   if (!value || typeof value !== 'object') return false
   if (!value.id?.trim()) return false
   if (!value.title?.trim() && !value.body?.trim()) return false
   if (value.meta?.channel === 'inbox') return false
-  if (value.meta?.showPublic !== '1') return false
+  return true
+}
+
+function publicFlagOn(value: string | undefined): boolean {
+  return value === '1' || value === 'true'
+}
+
+function isShowPublicBanner(value: Announcement | null | undefined): value is Announcement {
+  if (!isAnnouncementRow(value)) return false
+  if (publicFlagOn(value.meta?.onlyBackoffice)) return false
+  if (!publicFlagOn(value.meta?.showPublic)) return false
   if (value.targetType !== 'all') return false
+  if (value.meta?.source === 'card_notice') return false
+  return true
+}
+
+function isPublicSpecificBanner(value: Announcement | null | undefined): value is Announcement {
+  if (!isAnnouncementRow(value)) return false
+  if (value.targetType !== 'specific') return false
+  if (publicFlagOn(value.meta?.onlyBackoffice)) return false
+  if (!publicFlagOn(value.meta?.showPublic)) return false
   if (value.meta?.source === 'card_notice') return false
   return true
 }
@@ -69,7 +90,11 @@ function bannerFromTeamNotice(value: MyCardTeamNotice | null | undefined): Annou
     targetEmails: [],
     startsAt: null,
     endsAt: null,
-    meta: { showPublic: '1', source: 'card_notice' },
+    meta: {
+      showPublic: '1',
+      source: 'card_notice',
+      ...(value.mediaUrl && value.mediaKind ? { mediaUrl: value.mediaUrl, mediaKind: value.mediaKind } : {}),
+    },
     createdAt: value.createdAt,
     updatedAt: value.createdAt,
   }
@@ -80,9 +105,10 @@ type BannerStripProps = {
   placement: 'chrome' | 'mobileTop'
   className?: string
   onDismiss: () => void
+  onView?: () => void
 }
 
-function BannerStrip({ banner, placement, className, onDismiss }: BannerStripProps) {
+function BannerStrip({ banner, placement, className, onDismiss, onView }: BannerStripProps) {
   const [expanded, setExpanded] = useState(false)
   const isLongBody = (banner.body?.trim().length ?? 0) > 140
   const bodyClassName = expanded || !isLongBody ? '' : 'line-clamp-2'
@@ -114,6 +140,15 @@ function BannerStrip({ banner, placement, className, onDismiss }: BannerStripPro
           <p className={cn('mt-1 text-sm leading-[1.2] font-semibold whitespace-pre-wrap', bodyClassName)}>
             {banner.body}
           </p>
+          {onView ? (
+            <button
+              type="button"
+              onClick={onView}
+              className={cn('mt-2 inline-flex items-center rounded-lg px-2 py-1 text-xs font-black', styles.button)}
+            >
+              Click to view
+            </button>
+          ) : null}
           {isLongBody ? (
             <button
               type="button"
@@ -165,20 +200,42 @@ export default function PublicAnnouncementBanner({ profileId, placement = 'chrom
     refetchOnFocus: false,
     refetchOnReconnect: true,
   }
-  const { data, isFetching } = useGetPublicProfileAnnouncementQuery({ profileId: trimmed, visitorId }, queryOpts)
+  const { data: announcementData, isFetching } = useGetPublicProfileAnnouncementQuery(
+    { profileId: trimmed, visitorId },
+    queryOpts
+  )
   const { data: teamNotice, isFetching: isFetchingNotice } = useGetPublicProfileTeamNoticeQuery(
     { profileId: trimmed, visitorId, origin: 'admin' },
     queryOpts
   )
 
   const cardNoticeBanner = bannerFromTeamNotice(teamNotice)
-  const globalBanner = isShowPublicBanner(data) ? data : null
+  const globalBanner = isShowPublicBanner(announcementData?.global) ? announcementData.global : null
+  const specificBanner = isPublicSpecificBanner(announcementData?.specific) ? announcementData.specific : null
   const visibleGlobal = globalBanner && !dismissedIds.includes(globalBanner.id) ? globalBanner : null
+  const visibleSpecific =
+    specificBanner && specificBanner.id !== globalBanner?.id && !dismissedIds.includes(specificBanner.id)
+      ? specificBanner
+      : null
   const visibleCard = cardNoticeBanner && !dismissedIds.includes(cardNoticeBanner.id) ? cardNoticeBanner : null
+  const globalMedia = visibleGlobal ? readAnnouncementMedia(visibleGlobal.meta) : null
+  const specificMedia = visibleSpecific ? readAnnouncementMedia(visibleSpecific.meta) : null
+  const cardMedia = visibleCard ? readAnnouncementMedia(visibleCard.meta) : null
+  const [openMediaId, setOpenMediaId] = useState<string | null>(null)
+
+  const openBanner =
+    openMediaId && openMediaId === visibleGlobal?.id
+      ? visibleGlobal
+      : openMediaId === visibleSpecific?.id
+        ? visibleSpecific
+        : openMediaId === visibleCard?.id
+          ? visibleCard
+          : null
+  const openMedia = openBanner ? readAnnouncementMedia(openBanner.meta) : null
 
   if (activeSectionId !== 'home') return null
-  if ((isFetching || isFetchingNotice) && !visibleGlobal && !visibleCard) return null
-  if (!visibleGlobal && !visibleCard) return null
+  if ((isFetching || isFetchingNotice) && !visibleGlobal && !visibleSpecific && !visibleCard) return null
+  if (!visibleGlobal && !visibleSpecific && !visibleCard) return null
 
   const dismiss = async (banner: Announcement, source: 'team_notice' | 'announcement') => {
     setDismissedIds((ids) => (ids.includes(banner.id) ? ids : [...ids, banner.id]))
@@ -195,12 +252,32 @@ export default function PublicAnnouncementBanner({ profileId, placement = 'chrom
 
   return (
     <div className="flex flex-col gap-2">
+      {openBanner && openMedia ? (
+        <AnnouncementMediaOverlay
+          open
+          title={openBanner.title}
+          body={openBanner.body}
+          url={openMedia.url}
+          kind={openMedia.kind}
+          onClose={() => setOpenMediaId(null)}
+        />
+      ) : null}
       {visibleGlobal ? (
         <BannerStrip
           banner={visibleGlobal}
           placement={placement}
           className={className}
+          onView={globalMedia ? () => setOpenMediaId(visibleGlobal.id) : undefined}
           onDismiss={() => void dismiss(visibleGlobal, 'announcement')}
+        />
+      ) : null}
+      {visibleSpecific ? (
+        <BannerStrip
+          banner={visibleSpecific}
+          placement={placement}
+          className={className}
+          onView={specificMedia ? () => setOpenMediaId(visibleSpecific.id) : undefined}
+          onDismiss={() => void dismiss(visibleSpecific, 'announcement')}
         />
       ) : null}
       {visibleCard ? (
@@ -208,6 +285,7 @@ export default function PublicAnnouncementBanner({ profileId, placement = 'chrom
           banner={visibleCard}
           placement={placement}
           className={className}
+          onView={cardMedia ? () => setOpenMediaId(visibleCard.id) : undefined}
           onDismiss={() => void dismiss(visibleCard, 'team_notice')}
         />
       ) : null}

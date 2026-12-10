@@ -2048,6 +2048,8 @@ const profilesApi = api.injectEndpoints({
         targetProfileId?: string
         deliver?: boolean
         onlyBackoffice?: boolean
+        mediaUrl?: string
+        mediaKind?: 'audio' | 'video' | 'gif'
       }
     >({
       query: (body) => ({ url: '/profiles/team-notices', method: 'POST', body }),

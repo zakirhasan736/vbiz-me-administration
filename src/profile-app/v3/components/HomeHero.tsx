@@ -36,6 +36,7 @@ import { useProfileDisplay } from '@/profile-app/lib/profileDisplayContext'
 import { openVbizmeCrm, openVbizmeLogin } from '@/profile-app/lib/profileExternalLinks'
 import {
   buildBentoContactItems,
+  formatHomeLicenseLine,
   formatProfileViewCount,
   resolveGlobalProfession,
 } from '@/profile-app/lib/profileHomeData'
@@ -169,6 +170,7 @@ export const HomeHero: React.FC<{
     cardSlug,
     embedded,
     design,
+    extraFields,
   } = useProfileDisplay()
 
   /**
@@ -225,6 +227,7 @@ export const HomeHero: React.FC<{
   const showThemeToggle = isVisible('Theme Toggle')
 
   const designationLine = resolveGlobalProfession(personal, isVisible)
+  const licenseLine = formatHomeLicenseLine(extraFields)
   const identityColors = resolveHomeIdentityColors({
     mode,
     nameField: field('MyInfo section Name'),
@@ -572,6 +575,14 @@ export const HomeHero: React.FC<{
                 {designationLine}
               </p>
             )}
+            {licenseLine ? (
+              <p
+                className={`vbiz-home-description notranslate mb-2 text-center text-sm font-semibold tracking-wide ${identityColors.professionClassName}`}
+                style={identityColors.professionStyle}
+              >
+                {licenseLine}
+              </p>
+            ) : null}
 
             <ProfileActionButtons theme={theme} onAction={onAction} visibleOn="mobile" />
           </div>
@@ -620,6 +631,14 @@ export const HomeHero: React.FC<{
                     {designationLine}
                   </p>
                 )}
+                {licenseLine ? (
+                  <p
+                    className={`vbiz-home-description notranslate mb-5 ml-1 w-fit text-base font-semibold tracking-wide ${identityColors.professionClassName}`}
+                    style={identityColors.professionStyle}
+                  >
+                    {licenseLine}
+                  </p>
+                ) : null}
 
                 <div className="mb-4 flex flex-wrap items-center gap-2">
                   {showShare && (

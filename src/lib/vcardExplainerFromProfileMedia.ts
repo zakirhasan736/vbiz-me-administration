@@ -1,3 +1,4 @@
+import { readClipWindow } from '@/lib/mediaClip'
 import { PUBLIC_SECTION_NAMES } from '@/lib/vcardPublicSectionNames'
 import type { VCardData, VCardSectionPostItem } from '@/types/vcard'
 
@@ -19,10 +20,22 @@ function primaryExplainerItem(items: VCardSectionPostItem[] | undefined): VCardS
   return active[0] ?? list[0] ?? null
 }
 
+export type ExplainerSectionMedia = {
+  fileUrl: string
+  externalUrl: string
+  startSeconds: number
+  endSeconds: number | null
+}
+
+function explainerClip(item: VCardSectionPostItem | null): Pick<ExplainerSectionMedia, 'startSeconds' | 'endSeconds'> {
+  return readClipWindow(item?.metas?.clipStart, item?.metas?.clipEnd)
+}
+
 /** Read the primary 2D explainer file / external URL from section posts (not intro video). */
-export function readExplainerSectionMedia(data: VCardData): { fileUrl: string; externalUrl: string } {
+export function readExplainerSectionMedia(data: VCardData): ExplainerSectionMedia {
   const item = primaryExplainerItem(data.sectionPosts?.[EXPLAINER_SECTION])
-  if (!item) return { fileUrl: '', externalUrl: '' }
+  const clip = explainerClip(item)
+  if (!item) return { fileUrl: '', externalUrl: '', ...clip }
 
   const featured = item.featuredImage?.trim() || ''
   const link = item.url?.trim() || ''
@@ -31,23 +44,26 @@ export function readExplainerSectionMedia(data: VCardData): { fileUrl: string; e
     return {
       fileUrl: featured,
       externalUrl: link && isYoutubeMediaUrl(link) ? link : '',
+      ...clip,
     }
   }
 
-  if (link && isYoutubeMediaUrl(link)) return { fileUrl: '', externalUrl: link }
-  if (link) return { fileUrl: link, externalUrl: '' }
+  if (link && isYoutubeMediaUrl(link)) return { fileUrl: '', externalUrl: link, ...clip }
+  if (link) return { fileUrl: link, externalUrl: '', ...clip }
 
-  return { fileUrl: '', externalUrl: '' }
+  return { fileUrl: '', externalUrl: '', ...clip }
 }
 
 /** Update the primary 2D explainer row without touching intro video settings. */
 export function patchExplainerSectionMedia(
   data: VCardData,
-  patch: { fileUrl?: string; externalUrl?: string }
+  patch: { fileUrl?: string; externalUrl?: string; startSeconds?: number; endSeconds?: number | null }
 ): VCardData {
   const current = readExplainerSectionMedia(data)
   const fileUrl = patch.fileUrl !== undefined ? patch.fileUrl.trim() : current.fileUrl
   const externalUrl = patch.externalUrl !== undefined ? patch.externalUrl.trim() : current.externalUrl
+  const startSeconds = patch.startSeconds !== undefined ? patch.startSeconds : current.startSeconds
+  const endSeconds = patch.endSeconds !== undefined ? patch.endSeconds : current.endSeconds
 
   const existing = [...(data.sectionPosts?.[EXPLAINER_SECTION] ?? [])]
   const previous = existing[0]
@@ -63,6 +79,12 @@ export function patchExplainerSectionMedia(
     }
   }
 
+  const metas = { ...(previous?.metas || {}) }
+  if (startSeconds > 0) metas.clipStart = String(startSeconds)
+  else delete metas.clipStart
+  if (endSeconds != null && endSeconds > 0) metas.clipEnd = String(endSeconds)
+  else delete metas.clipEnd
+
   const item: VCardSectionPostItem = {
     id: previous?.id || `sec_explainer_${Date.now()}`,
     title: previous?.title?.trim() || '2D Video Explainer',
@@ -73,7 +95,7 @@ export function patchExplainerSectionMedia(
     rating: previous?.rating || '',
     location: previous?.location || '',
     active: true,
-    metas: previous?.metas,
+    ...(Object.keys(metas).length ? { metas } : {}),
   }
 
   return {

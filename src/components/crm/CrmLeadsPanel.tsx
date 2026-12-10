@@ -244,7 +244,9 @@ export function CrmLeadsPanel({
       })
       const created = await createCrmEvent(body).unwrap()
       notify.success(
-        'Wish & outreach scheduled. Email sends at the date/time you set; you get a CRM confirmation then.'
+        payload.sendNow
+          ? 'Wish sent. Your leads are getting the email and text now.'
+          : 'Wish scheduled. It sends automatically at the date and time you picked.'
       )
       // Modal closes itself after success; clear lead context when it closes via onClose.
       return created
@@ -698,7 +700,7 @@ export function CrmLeadsPanel({
         defaultScope="one_to_one"
         initialType="Follow-up Message"
         title="Create Wish & outreach"
-        subtitle="Single wish for this lead — set USA date/time; auto-sends then with email + push."
+        subtitle="Single wish for this lead — send it now or pick a date and time."
         onSubmit={handleCreateEvent}
       />
 

@@ -1,6 +1,7 @@
 'use client'
 
 import { CreateCrmEventModal, type CreateCrmEventSubmitPayload } from '@/components/crm/CreateCrmEventModal'
+import { WishSendCountdown } from '@/components/crm/WishSendCountdown'
 import { ModalPortal } from '@/components/ModalPortal'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { buildCreateCrmEventPayload } from '@/lib/buildCreateCrmEventPayload'
@@ -176,7 +177,7 @@ export function CrmEventsBoard({
   const [createOpen, setCreateOpen] = useState(false)
   const [highlightedEventId, setHighlightedEventId] = useState<string | null>(null)
   const [appliedFocusEventId, setAppliedFocusEventId] = useState<string | null>(null)
-  const { data, isLoading, isError, error } = useGetCrmEventsQuery({ limit: 100 })
+  const { data, isLoading, isError, error, refetch } = useGetCrmEventsQuery({ limit: 100 })
   const [createEvent, { isLoading: isCreating }] = useCreateCrmEventMutation()
   const [updateEvent, { isLoading: isUpdating }] = useUpdateCrmEventMutation()
   const [deleteEvent, { isLoading: isDeleting }] = useDeleteCrmEventMutation()
@@ -222,7 +223,9 @@ export function CrmEventsBoard({
       const body = buildCreateCrmEventPayload(payload)
       const created = await createEvent(body).unwrap()
       notify.success(
-        'Wish & outreach scheduled. Email sends at the date/time you set; you get a CRM confirmation then.'
+        payload.sendNow
+          ? 'Wish sent. Your leads are getting the email and text now.'
+          : 'Wish scheduled. It sends automatically at the date and time you picked.'
       )
       // Modal auto-closes after success confirmation; keep open on error.
       return created
@@ -345,6 +348,14 @@ export function CrmEventsBoard({
                   {meetingScopeLabel(row.scope)}
                 </span>
               </div>
+
+              <WishSendCountdown
+                startsAt={row.startsAt}
+                timezone={row.timezone}
+                status={row.status}
+                sentAt={row.sentAt}
+                onDue={() => void refetch()}
+              />
 
               {row.description?.trim() ? (
                 <p className="mt-3 text-sm leading-relaxed whitespace-pre-wrap text-slate-600 dark:text-slate-300">

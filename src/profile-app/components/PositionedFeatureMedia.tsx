@@ -1,5 +1,7 @@
 'use client'
 
+import { ReliableImage } from '@/components/media/ReliableImage'
+import { resolveEmbedVideoUrl } from '@/lib/media/pastedMediaUrl'
 import {
   parseProfileMediaFrame,
   profileFeatureMediaAspectRatio,
@@ -9,6 +11,8 @@ import {
   type ProfileMediaFrame,
 } from '@/lib/media/profileMediaFrame'
 import { isVideoUrl } from '@/lib/mediaUrl'
+import { FeatureMediaEmbed } from '@/profile-app/components/FeatureMediaEmbed'
+import { usePlayWhileVisible } from '@/profile-app/lib/usePlayWhileVisible'
 import { useEffect, useRef, useState } from 'react'
 
 type PositionedFeatureMediaProps = {
@@ -18,6 +22,8 @@ type PositionedFeatureMediaProps = {
   /** Classes used when the visitor has not saved a crop. */
   className: string
   video?: boolean
+  /** File and embed videos play muted while on screen, then pause off screen. */
+  playWhileVisible?: boolean
 }
 
 /**
@@ -25,9 +31,18 @@ type PositionedFeatureMediaProps = {
  * Contain → black frame under the image (CSS object-fit contain, centered).
  * Cover → pixel pan/zoom. Height controls the frame aspect ratio.
  */
-export function PositionedFeatureMedia({ src, alt, frame, className, video = false }: PositionedFeatureMediaProps) {
-  const playVideo = video || isVideoUrl(src)
+export function PositionedFeatureMedia({
+  src,
+  alt,
+  frame,
+  className,
+  video = false,
+  playWhileVisible = false,
+}: PositionedFeatureMediaProps) {
+  const embedUrl = resolveEmbedVideoUrl(src)
+  const playVideo = !embedUrl && (video || isVideoUrl(src))
   const boxRef = useRef<HTMLDivElement>(null)
+  const { rootRef: visibleRootRef, videoRef } = usePlayWhileVisible(playWhileVisible && playVideo)
   const [mediaSizeState, setMediaSizeState] = useState<{ src: string; size: MediaPixelSize | null }>({
     src,
     size: null,
@@ -63,14 +78,30 @@ export function PositionedFeatureMedia({ src, alt, frame, className, video = fal
     return () => observer.disconnect()
   }, [resolved, usePixelMath])
 
+  // YouTube / Vimeo: a player in a 16:9 frame (crop/zoom frames apply to files only).
+  if (embedUrl) {
+    return <FeatureMediaEmbed embedUrl={embedUrl} title={alt} playWhileVisible={playWhileVisible} />
+  }
+
   if (!resolved) {
     if (playVideo) {
-      return <video src={src} className={className} controls playsInline preload="metadata" aria-label={alt} />
+      return (
+        <div ref={playWhileVisible ? visibleRootRef : undefined} className="w-full">
+          <video
+            ref={playWhileVisible ? videoRef : undefined}
+            src={src}
+            className={className}
+            controls
+            playsInline
+            muted={playWhileVisible}
+            loop={playWhileVisible}
+            preload={playWhileVisible ? 'auto' : 'metadata'}
+            aria-label={alt}
+          />
+        </div>
+      )
     }
-    return (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img src={src} alt={alt} className={className} />
-    )
+    return <ReliableImage src={src} alt={alt} className={className} />
   }
 
   // Contain / fill / none / scale-down: fill the black frame with CSS object-fit (letterbox).
@@ -89,13 +120,16 @@ export function PositionedFeatureMedia({ src, alt, frame, className, video = fal
     >
       {playVideo ? (
         <video
+          ref={playWhileVisible ? videoRef : undefined}
           src={src}
-          className="vbiz-feature-media-img pointer-events-none"
+          className={playWhileVisible ? 'vbiz-feature-media-img' : 'vbiz-feature-media-img pointer-events-none'}
           style={fit}
           muted
           loop
-          autoPlay
+          autoPlay={!playWhileVisible}
+          controls={playWhileVisible}
           playsInline
+          preload={playWhileVisible ? 'auto' : undefined}
           aria-label={alt}
           onLoadedMetadata={(event) => {
             const videoEl = event.currentTarget
@@ -105,8 +139,7 @@ export function PositionedFeatureMedia({ src, alt, frame, className, video = fal
           }}
         />
       ) : (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
+        <ReliableImage
           src={src}
           alt={alt}
           draggable={false}

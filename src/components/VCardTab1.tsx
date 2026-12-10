@@ -1,6 +1,7 @@
 'use client'
 
 import { MediaSourceActions } from '@/components/MediaSourceActions'
+import { MediaClipEditor } from '@/components/vcard/MediaClipEditor'
 import { VCardMediaField } from '@/components/vcard/VCardMediaField'
 import { useVCard } from '@/lib/VCardContext'
 import { inferMediaWallpaperStyle, patchThemeConfigWallpaper } from '@/lib/theme/wallpaper'
@@ -10,10 +11,9 @@ import {
   patchExplainerSectionMedia,
   readExplainerSectionMedia,
 } from '@/lib/vcardExplainerFromProfileMedia'
-import { buildYoutubePlayerEmbedUrl, isYoutubeUrl } from '@/lib/youtubeEmbed'
 import { isLocalTempId } from '@/redux/features/profiles/profiles.api'
 import { Film, Image as ImageIcon, Link as LinkIcon, User } from 'lucide-react'
-import { useCallback, useMemo } from 'react'
+import { useCallback } from 'react'
 
 const FIELD_BG = 'Background Video/Image'
 const FIELD_AVATAR = 'Profile Image/Video'
@@ -25,18 +25,11 @@ export function Tab1MediaProfile() {
 
   const profileMediaUrl = getCustomValue(FIELD_BG)
   const profilePicUrl = getCustomValue(FIELD_AVATAR) || avatarImageUrl || ''
-  const { fileUrl: explainerUrl, externalUrl } = readExplainerSectionMedia(vCardData)
-  const explainerYoutubeEmbed = useMemo(
-    () =>
-      isYoutubeUrl(externalUrl)
-        ? buildYoutubePlayerEmbedUrl(externalUrl, { autoplay: false, muted: true, controls: true })
-        : null,
-    [externalUrl]
-  )
+  const { fileUrl: explainerUrl, externalUrl, startSeconds, endSeconds } = readExplainerSectionMedia(vCardData)
   const profileId = cardId && !isLocalTempId(cardId) ? cardId : undefined
 
   const patchExplainer = useCallback(
-    (patch: { fileUrl?: string; externalUrl?: string }) => {
+    (patch: { fileUrl?: string; externalUrl?: string; startSeconds?: number; endSeconds?: number | null }) => {
       const next = patchExplainerSectionMedia(vCardData, patch)
       updateData('sectionPosts', next.sectionPosts ?? {})
     },
@@ -184,17 +177,15 @@ export function Tab1MediaProfile() {
                 </button>
               ) : null}
             </div>
-            {explainerYoutubeEmbed ? (
-              <div className="mt-3 overflow-hidden rounded-2xl border border-slate-200 bg-black dark:border-white/10">
-                <iframe
-                  title="2D Explainer YouTube preview"
-                  src={explainerYoutubeEmbed}
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  allowFullScreen
-                  className="aspect-video w-full border-0"
-                />
-              </div>
-            ) : null}
+            <MediaClipEditor
+              sourceUrl={externalUrl}
+              startSeconds={startSeconds}
+              endSeconds={endSeconds}
+              onChange={(clip) => patchExplainer(clip)}
+              previewTitle="2D Explainer preview"
+              inputClassName="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-900 outline-none dark:border-white/10 dark:bg-[#070a13] dark:text-white"
+              labelClassName="text-[11px] font-black tracking-widest text-slate-400 uppercase"
+            />
           </div>
         </div>
       </div>

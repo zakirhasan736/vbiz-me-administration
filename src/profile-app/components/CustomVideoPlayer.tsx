@@ -6,6 +6,7 @@ import {
   setOwnerVideoMuteOverride,
   subscribeOwnerVideoMute,
 } from '@/profile-app/lib/profileOwnerVideoMute'
+import { markOwnerProfileVideoFinished, markOwnerProfileVideoPlaying } from '@/profile-app/lib/profileVideoAudioGate'
 import { useProfileIntroContextOptional } from '@/profile-app/providers/ProfileIntroProvider'
 import { Pause, Play, Volume2, VolumeX } from 'lucide-react'
 import Image from 'next/image'
@@ -132,22 +133,33 @@ function ProfileVideoPlayer({
       }
     }
 
-    const handlePlay = () => setIsPlaying(true)
+    const handlePlay = () => {
+      setIsPlaying(true)
+      if (isOwnerLayout) markOwnerProfileVideoPlaying()
+    }
     const handlePause = () => setIsPlaying(false)
-    const handleEnded = () => setIsPlaying(false)
+    const handleEnded = () => {
+      setIsPlaying(false)
+      if (isOwnerLayout) markOwnerProfileVideoFinished()
+    }
+    const handleError = () => {
+      if (isOwnerLayout) markOwnerProfileVideoFinished()
+    }
 
     video.addEventListener('timeupdate', updateProgress)
     video.addEventListener('play', handlePlay)
     video.addEventListener('pause', handlePause)
     video.addEventListener('ended', handleEnded)
+    video.addEventListener('error', handleError)
 
     return () => {
       video.removeEventListener('timeupdate', updateProgress)
       video.removeEventListener('play', handlePlay)
       video.removeEventListener('pause', handlePause)
       video.removeEventListener('ended', handleEnded)
+      video.removeEventListener('error', handleError)
     }
-  }, [src])
+  }, [isOwnerLayout, src])
 
   // Start / pause / mute according to intro gate + visibility + user mute.
   useEffect(() => {
@@ -284,9 +296,9 @@ function ProfileVideoPlayer({
       <video
         ref={videoRef}
         src={src}
-        // Owner home video is started by effect after intro ends — avoid racing the intro.
+        // Owner home video plays once after intro. Background music starts when it ends.
         autoPlay={!isOwnerLayout}
-        loop
+        loop={!isOwnerLayout}
         muted={isMuted}
         playsInline
         preload={isOwnerLayout ? (homeReady ? 'auto' : 'metadata') : 'metadata'}

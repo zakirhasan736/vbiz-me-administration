@@ -1,6 +1,8 @@
 'use client'
 
+import { MediaFileUploader } from '@/components/media/MediaFileUploader'
 import { Modal } from '@/components/ui'
+import { announcementMediaKindFromFile, type AnnouncementMediaKind } from '@/lib/announcementMedia'
 import { cn } from '@/utils/cn'
 import { Megaphone, X } from 'lucide-react'
 import { useState } from 'react'
@@ -9,6 +11,8 @@ export type NoticeType = 'info' | 'warning' | 'success'
 
 export type NoticeSaveOptions = {
   onlyBackoffice: boolean
+  mediaUrl?: string
+  mediaKind?: 'audio' | 'video' | 'gif'
 }
 
 type NoticeModalProps = {
@@ -35,6 +39,9 @@ export function NoticeModal({
   const [text, setText] = useState(initialText)
   const [type, setType] = useState<NoticeType>(initialType)
   const [onlyBackoffice, setOnlyBackoffice] = useState(false)
+  const [mediaUrl, setMediaUrl] = useState('')
+  const [mediaKind, setMediaKind] = useState<AnnouncementMediaKind | ''>('')
+  const [mediaName, setMediaName] = useState('')
   const [saved, setSaved] = useState(false)
 
   const [prevOpen, setPrevOpen] = useState(open)
@@ -44,6 +51,9 @@ export function NoticeModal({
       setText(initialText)
       setType(initialType)
       setOnlyBackoffice(false)
+      setMediaUrl('')
+      setMediaKind('')
+      setMediaName('')
       setSaved(false)
     }
   }
@@ -51,7 +61,10 @@ export function NoticeModal({
   const isEditingExisting = Boolean(initialText.trim())
 
   const handleSave = () => {
-    onSave(text.trim(), type, { onlyBackoffice })
+    onSave(text.trim(), type, {
+      onlyBackoffice,
+      ...(mediaUrl && mediaKind ? { mediaUrl, mediaKind } : {}),
+    })
     setSaved(true)
     setTimeout(() => {
       setSaved(false)
@@ -120,6 +133,35 @@ export function NoticeModal({
             onChange={(e) => setText(e.target.value)}
             placeholder="e.g. Action required: Please update your business address details."
             className="min-h-25 w-full resize-none rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm font-semibold text-slate-800 outline-none focus:border-indigo-500 dark:border-white/15 dark:bg-slate-800 dark:text-white"
+          />
+        </div>
+
+        <div className="space-y-1.5">
+          <p className="text-[10px] font-black tracking-wider text-slate-400 uppercase">Audio, video, or GIF</p>
+          <MediaFileUploader
+            value={mediaUrl || null}
+            fileName={mediaName || null}
+            accept="image/gif,video/*,audio/*"
+            label="Add a GIF, video, or audio file"
+            hint="Optional. Visitors get a full-screen popup. Text-only notices stay as a banner."
+            onChange={(next) => {
+              if (!next?.url) {
+                setMediaUrl('')
+                setMediaKind('')
+                setMediaName('')
+                return
+              }
+              const kind = announcementMediaKindFromFile({ name: next.fileName, type: next.mimeType }, next.url)
+              if (!kind) {
+                setMediaUrl('')
+                setMediaKind('')
+                setMediaName('')
+                return
+              }
+              setMediaUrl(next.url)
+              setMediaKind(kind)
+              setMediaName(next.fileName)
+            }}
           />
         </div>
 

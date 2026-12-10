@@ -7,7 +7,7 @@ import { useResolvedSectionTitle } from '@/profile-app/lib/sectionTitleContext'
 import { PublicTabFrame, V3ErrorState, V3PreviewAwareText } from '@/profile-app/sections'
 import { useGetVideoExplainerQuery } from '@/redux/api'
 import { ExternalLink, PlayCircle, Video } from 'lucide-react'
-import { useMemo, useRef, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, type ReactNode } from 'react'
 
 function ExplainerSectionSkeleton() {
   return (
@@ -27,6 +27,8 @@ export const ExplainerSection = () => {
   const sectionTitle = useResolvedSectionTitle(data?.sectionTitle, '2D Video Explainer')
   const videoUrl = data?.videoUrl?.trim() || ''
   const externalUrl = data?.externalUrl?.trim() || null
+  const startSeconds = data?.startSeconds ?? 0
+  const endSeconds = data?.endSeconds ?? null
   const hasUploadedVideo = Boolean(videoUrl) && isVideoUrl(videoUrl) && !isYoutubeUrl(videoUrl)
   const youtubeEmbed = useMemo(() => {
     const candidate = externalUrl || (isYoutubeUrl(videoUrl) ? videoUrl : '')
@@ -36,12 +38,35 @@ export const ExplainerSection = () => {
       muted: false,
       controls: true,
       enableJsApi: true,
+      startSeconds,
+      endSeconds,
     })
-  }, [externalUrl, videoUrl])
+  }, [endSeconds, externalUrl, startSeconds, videoUrl])
   const directExternalVideo = externalUrl && !isYoutubeUrl(externalUrl) && isVideoUrl(externalUrl) ? externalUrl : null
+  const fileSrc = hasUploadedVideo ? videoUrl : directExternalVideo
   const hasInline = hasUploadedVideo || Boolean(youtubeEmbed) || Boolean(directExternalVideo)
   const showInitialLoader = isLoading && !hasInline
   const showEmptyState = !isLoading && !hasInline
+
+  useEffect(() => {
+    const video = videoRef.current
+    if (!video) return
+    const onLoaded = () => {
+      if (startSeconds > 0 && video.currentTime < startSeconds) video.currentTime = startSeconds
+    }
+    const onTime = () => {
+      if (endSeconds == null || video.currentTime < endSeconds) return
+      video.pause()
+      if (startSeconds > 0) video.currentTime = startSeconds
+    }
+    video.addEventListener('loadedmetadata', onLoaded)
+    video.addEventListener('timeupdate', onTime)
+    if (video.readyState >= 1) onLoaded()
+    return () => {
+      video.removeEventListener('loadedmetadata', onLoaded)
+      video.removeEventListener('timeupdate', onTime)
+    }
+  }, [endSeconds, fileSrc, startSeconds])
 
   const handlePlayVideo = () => {
     const video = videoRef.current
@@ -78,8 +103,6 @@ export const ExplainerSection = () => {
       </div>
     )
   }
-
-  const fileSrc = hasUploadedVideo ? videoUrl : directExternalVideo
 
   return frame(
     <div className="group relative flex flex-col overflow-hidden rounded-3xl border border-zinc-200 bg-white/50 p-4 backdrop-blur-xl dark:border-zinc-800/80 dark:bg-zinc-900/50">

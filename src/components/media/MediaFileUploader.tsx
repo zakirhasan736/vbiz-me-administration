@@ -2,13 +2,21 @@
 
 import { SkeletonImage, SkeletonVideo } from '@/components/media/SkeletonMedia'
 import { AvatarMediaFramePreview } from '@/components/vcard/AvatarMediaFramePreview'
+import {
+  allowedKindsFromAccept,
+  classifyPastedMediaUrl,
+  normalizePastedMediaUrl,
+  resolveEmbedVideoUrl,
+  validatePastedMediaUrl,
+} from '@/lib/media/pastedMediaUrl'
 import type { ProfileMediaFrame } from '@/lib/media/profileMediaFrame'
+import { resolvePastedFeatureImage } from '@/lib/media/resolvePastedFeatureImage'
 import {
   mediaNeedsClientOptimize,
   MediaUploadError,
   uploadMediaWithProgress,
 } from '@/lib/media/uploadMediaWithProgress'
-import { isAudioUrl, isVideoUrl } from '@/lib/mediaUrl'
+import { isVideoUrl } from '@/lib/mediaUrl'
 import { cn } from '@/utils/cn'
 import { FileAudio, FileIcon, FileText, FileVideo, Image as ImageIcon, Loader2, Trash2, Upload, X } from 'lucide-react'
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
@@ -147,8 +155,20 @@ function isAudioFile(file: File): boolean {
   return /\.(mp3|wav|ogg|m4a|aac|flac)$/i.test(file.name)
 }
 
-function guessKind(url: string, mimeType?: string | null, fileName?: string | null) {
+function guessKind(
+  url: string,
+  mimeType?: string | null,
+  fileName?: string | null,
+  /** A pasted link with no recognizable extension is shown as an image when the field accepts images. */
+  unknownAsImage = false
+) {
   const mime = (mimeType || '').toLowerCase()
+  if (!mime) {
+    const pasted = classifyPastedMediaUrl(url)
+    if (pasted === 'embed') return 'embed'
+    if (pasted === 'image') return 'image'
+    if (pasted === 'unknown' && unknownAsImage && /^https?:\/\//i.test(url.trim())) return 'image'
+  }
   const name = (fileName || url.split('?')[0] || '').toLowerCase()
   const haystack = `${url} ${name}`.toLowerCase()
   if (
@@ -198,6 +218,7 @@ export function MediaFileUploader({
   const [localPreview, setLocalPreview] = useState<string | null>(null)
   const [localMime, setLocalMime] = useState<string | null>(null)
   const [urlDraft, setUrlDraft] = useState('')
+  const [checkingUrl, setCheckingUrl] = useState(false)
   const [clearing, setClearing] = useState(false)
 
   const styles = accentMap[accent]
@@ -206,10 +227,12 @@ export function MediaFileUploader({
   const displayUrl = localPreview || savedUrl
   const displayName = fileName || (savedUrl ? savedUrl.split('/').pop()?.split('?')[0] : '') || ''
   const uploadLabel = uploadStage === 'preparing' ? 'Optimizing…' : 'Uploading…'
+  const acceptsImages = allowedKindsFromAccept(accept).image
   const kind = useMemo(
-    () => (displayUrl ? guessKind(displayUrl, localMime, displayName) : null),
-    [displayUrl, localMime, displayName]
+    () => (displayUrl ? guessKind(displayUrl, localMime, displayName, acceptsImages) : null),
+    [displayUrl, localMime, displayName, acceptsImages]
   )
+  const embedUrl = kind === 'embed' ? resolveEmbedVideoUrl(displayUrl) : null
 
   useEffect(() => {
     return () => {
@@ -323,20 +346,56 @@ export function MediaFileUploader({
     })()
   }
 
-  const applyUrl = () => {
-    const next = urlDraft.trim()
-    if (!next) return
-
-    if (videoOnly) {
-      if (isLikelyImageUrl(next) || !isVideoUrl(next)) {
-        setError('Only video URLs are allowed for this field.')
-        return
-      }
+  const applyUrl = async () => {
+    const next = normalizePastedMediaUrl(urlDraft)
+    if (!next) {
+      setError('Paste a full link that starts with https://')
+      return
     }
 
-    if (!acceptAllowsAudio(accept) && isAudioUrl(next)) {
-      setError('Audio URLs are not allowed for this field.')
+    if (videoOnly && (isLikelyImageUrl(next) || !isVideoUrl(next))) {
+      setError('Only video URLs are allowed for this field.')
       return
+    }
+
+    // Same file types the upload button accepts (e.g. an image-only field rejects video links).
+    const allowed = allowedKindsFromAccept(accept)
+    const typeError = validatePastedMediaUrl(next, allowed)
+    if (typeError) {
+      setError(typeError)
+      return
+    }
+
+    // Clear image extensions are trusted. Extensionless / page links: load as image,
+    // else scrape Open Graph and prefer re-hosting that image to our media URL.
+    const kind = classifyPastedMediaUrl(next)
+    if (allowed.image && kind === 'unknown') {
+      setCheckingUrl(true)
+      try {
+        const resolved = await resolvePastedFeatureImage(next, { profileId, attachmentType })
+        if (!resolved?.imageUrl) {
+          setError(
+            attachmentType === 'About Me Featured'
+              ? 'No image found for that link. Paste a direct image file URL, or use Photo gallery link for a gallery page.'
+              : 'No image found for that link. Paste a direct image file URL, or a page that has an Open Graph image.'
+          )
+          return
+        }
+        setError(null)
+        clearLocalPreview()
+        onChange({
+          url: resolved.imageUrl,
+          fileName: resolved.imageUrl.split('/').pop()?.split('?')[0] || 'remote-file',
+          mimeType: 'image/*',
+        })
+        setUrlDraft('')
+        return
+      } catch {
+        setError('Could not read that link. Check the URL and try again.')
+        return
+      } finally {
+        setCheckingUrl(false)
+      }
     }
 
     setError(null)
@@ -419,6 +478,15 @@ export function MediaFileUploader({
                     muted
                     playsInline
                     skeletonLabel="Loading preview"
+                  />
+                ) : kind === 'embed' && embedUrl ? (
+                  <iframe
+                    src={embedUrl}
+                    title={displayName || 'Video preview'}
+                    className="absolute inset-0 h-full w-full"
+                    allow="accelerometer; encrypted-media; gyroscope; picture-in-picture"
+                    allowFullScreen
+                    loading="lazy"
                   />
                 ) : kind === 'audio' ? (
                   <div className="flex w-full flex-col items-center gap-2 px-3">
@@ -545,10 +613,27 @@ export function MediaFileUploader({
         <div className="flex gap-2">
           <input
             type="url"
+            inputMode="url"
             value={urlDraft}
-            onChange={(e) => setUrlDraft(e.target.value)}
-            placeholder={videoOnly ? 'Or paste a video URL' : 'Or paste a media URL'}
-            disabled={disabled || uploading}
+            onChange={(e) => {
+              setUrlDraft(e.target.value)
+              if (error) setError(null)
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault()
+                void applyUrl()
+              }
+            }}
+            aria-label={videoOnly ? 'Paste a video URL' : 'Paste a media URL'}
+            placeholder={
+              videoOnly
+                ? 'Or paste a video URL (YouTube, Vimeo, .mp4)'
+                : acceptsImages && !allowedKindsFromAccept(accept).video
+                  ? 'Or paste an image URL or page link (Open Graph)'
+                  : 'Or paste an image, video, or page link'
+            }
+            disabled={disabled || uploading || checkingUrl}
             className={cn(
               'w-full rounded-2xl border border-slate-200/80 bg-white px-4 py-3 text-[13px] font-medium text-slate-900 shadow-sm transition-all outline-none dark:border-white/10 dark:bg-[#0b0f19] dark:text-white',
               styles.inputFocus
@@ -556,11 +641,11 @@ export function MediaFileUploader({
           />
           <button
             type="button"
-            onClick={applyUrl}
-            disabled={disabled || uploading || !urlDraft.trim()}
+            onClick={() => void applyUrl()}
+            disabled={disabled || uploading || checkingUrl || !urlDraft.trim()}
             className="shrink-0 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-[12px] font-bold text-slate-700 transition hover:bg-slate-100 disabled:opacity-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-200"
           >
-            Use URL
+            {checkingUrl ? 'Reading…' : 'Use URL'}
           </button>
           {urlDraft ? (
             <button

@@ -1,3 +1,4 @@
+import { readClipWindow } from '@/lib/mediaClip'
 import { getFieldConfig, isFieldVisible } from '@/lib/vcardDisplaySettings'
 import { extractYoutubeVideoId } from '@/lib/youtubeEmbed'
 import type { VCardDisplaySettings } from '@/types/vcardDisplaySettings'
@@ -14,8 +15,14 @@ export function audioFromDisplaySettings(
 
   // Play whenever a Home Media music URL is set (file or YouTube), including after a YouTube intro.
   const fileUrl = getFieldConfig(settings, 'Background Music').customValue?.trim() || ''
-  const ytUrl = getFieldConfig(settings, 'YouTube Background Music Link').customValue?.trim() || ''
+  const musicLink = getFieldConfig(settings, 'YouTube Background Music Link')
+  const ytUrl = musicLink.customValue?.trim() || ''
   const repeat = isFieldVisible(settings, 'Repeat Background Music') !== false
+  const clip = readClipWindow(musicLink.clipStart, musicLink.clipEnd)
+  const clipTimes = {
+    ...(clip.startSeconds > 0 ? { start_time: clip.startSeconds } : {}),
+    ...(clip.endSeconds != null ? { end_time: clip.endSeconds } : {}),
+  }
 
   if (!fileUrl && !ytUrl) return null
 
@@ -25,6 +32,7 @@ export function audioFromDisplaySettings(
       url: fileUrl,
       use_youtube_link: false,
       repeat,
+      ...clipTimes,
     }
   }
 
@@ -40,6 +48,7 @@ export function audioFromDisplaySettings(
         embed_url: `https://www.youtube.com/embed/${videoId}`,
       },
       repeat,
+      ...clipTimes,
     }
   }
 

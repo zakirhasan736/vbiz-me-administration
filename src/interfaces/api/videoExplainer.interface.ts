@@ -14,6 +14,8 @@ export type VideoExplainerSectionData = {
   type: string
   video: VideoExplainerVideo
   external_url: VideoExplainerExternalUrl
+  clip_start?: number | null
+  clip_end?: number | null
 }
 
 export type VideoExplainerSectionResponse = ApiResponse<VideoExplainerSectionData | null> & {
@@ -30,4 +32,6 @@ export type VideoExplainerQueryResult = {
   videoUrl: string
   videoName: string
   externalUrl: string | null
+  startSeconds: number
+  endSeconds: number | null
 }

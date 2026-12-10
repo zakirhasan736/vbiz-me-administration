@@ -1,18 +1,21 @@
+import { readNotificationPermission, shouldShowIosHomeScreenPushGuide } from '@/lib/push/iosPushGuidance'
 import {
   assertValidVapidPublicKey,
   getReadyRegistration,
   isPushSupported,
+  OWNER_PUSH_OK_KEY,
+  OWNER_PUSH_PENDING_KEY,
+  rememberPushForWorker,
   resolveVapidPublicKey,
+  rotateServerEndpoint,
   subscriptionToPayload,
   vapidKeyToArrayBuffer,
 } from '@/profile-app/lib/pushNotifications'
 import { baseUrl } from '@/redux/api/api'
 import { store } from '@/redux/store'
 
-type ProfileListRow = { id?: string }
+type ProfileListRow = { id?: string; userId?: string | null; companyUserId?: string | null }
 
-const OWNER_PUSH_PENDING_KEY = 'vbiz_owner_push_pending'
-const OWNER_PUSH_OK_KEY = 'vbiz_owner_push_ok_at'
 const OWNER_PUSH_VAPID_KEY = 'vbiz_owner_push_vapid'
 
 function waitForAuthToken(maxMs = 15000): Promise<string | null> {
@@ -50,7 +53,26 @@ function profileIdsFromListResponse(json: unknown): string[] {
       : Array.isArray(root.items)
         ? root.items
         : []
-  return rows.map((row) => row.id).filter((id): id is string => Boolean(id))
+  return directlyOwnedIds(rows, store.getState().user.user?.id)
+}
+
+/**
+ * Owner alerts belong to each card's DIRECT owner (member when assigned, else corporate).
+ * A corporate login also lists its linked member cards — skip those, so the corporate
+ * device never receives push for them (the dashboard still shows their activity).
+ * The server enforces the same rule; this just avoids pointless registration calls.
+ */
+export function directlyOwnedIds(rows: ProfileListRow[], myUserId?: string | null): string[] {
+  const ids: string[] = []
+  for (const row of rows) {
+    if (!row.id) continue
+    const directOwner = row.userId || row.companyUserId || null
+    // Older API responses without ownership fields: let the server decide.
+    if (!myUserId || (row.userId === undefined && row.companyUserId === undefined) || directOwner === myUserId) {
+      ids.push(row.id)
+    }
+  }
+  return ids
 }
 
 function uint8ArraysEqual(a: Uint8Array, b: Uint8Array) {
@@ -200,8 +222,10 @@ export async function registerOwnerPushForProfiles(profileIds: string[]): Promis
     if (!registration?.pushManager) return { registered: 0 }
 
     let subscription = await registration.pushManager.getSubscription()
+    let replacedEndpoint: string | null = null
     // Stale follower/env key must be replaced or OS push never arrives after Allow.
     if (subscription && !subscriptionMatchesVapidKey(subscription, keyBytes)) {
+      replacedEndpoint = subscription.endpoint
       await subscription.unsubscribe().catch(() => null)
       subscription = null
     }
@@ -211,6 +235,10 @@ export async function registerOwnerPushForProfiles(profileIds: string[]): Promis
         applicationServerKey: vapidKeyToArrayBuffer(keyBytes),
       })
     }
+    // Card follows on the replaced endpoint move to the new one; the worker can now heal
+    // this device itself if the browser renews the endpoint later.
+    await rotateServerEndpoint(replacedEndpoint, subscription)
+    await rememberPushForWorker(subscription, publicKey)
 
     const payload = subscriptionToPayload(subscription)
     let registered = 0
@@ -230,6 +258,21 @@ export async function registerOwnerPushForProfiles(profileIds: string[]): Promis
   }
 }
 
+/** Owned card ids for the signed-in owner (null when the list request fails). */
+async function fetchOwnedProfileIds(token: string): Promise<string[] | null> {
+  const apiRoot = baseUrl.replace(/\/$/, '')
+  try {
+    const res = await fetch(`${apiRoot}/profiles?limit=100`, {
+      credentials: 'include',
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    if (!res.ok) return null
+    return profileIdsFromListResponse(await res.json())
+  } catch {
+    return null
+  }
+}
+
 /** Load owned profile ids and register owner push for this browser. */
 export async function registerOwnerPushForCurrentUser(): Promise<{ registered: number }> {
   const token = await waitForAuthToken()
@@ -238,25 +281,115 @@ export async function registerOwnerPushForCurrentUser(): Promise<{ registered: n
     return { registered: 0 }
   }
 
-  const apiRoot = baseUrl.replace(/\/$/, '')
-  try {
-    const res = await fetch(`${apiRoot}/profiles?limit=100`, {
-      credentials: 'include',
-      headers: { Authorization: `Bearer ${token}` },
-    })
-    if (!res.ok) {
-      markOwnerPushPending()
-      return { registered: 0 }
-    }
-    const json: unknown = await res.json()
-    const ids = profileIdsFromListResponse(json)
-    if (!ids.length) {
-      markOwnerPushPending()
-      return { registered: 0 }
-    }
-    return registerOwnerPushForProfiles(ids)
-  } catch {
+  const ids = await fetchOwnedProfileIds(token)
+  if (!ids?.length) {
     markOwnerPushPending()
     return { registered: 0 }
+  }
+  return registerOwnerPushForProfiles(ids)
+}
+
+export type OwnerPushTestResult =
+  | { ok: true; devices: number; thisDeviceRegistered: boolean; delaySeconds: number }
+  | {
+      ok: false
+      reason:
+        'ios_home_screen' | 'unsupported' | 'permission' | 'not_signed_in' | 'no_cards' | 'not_registered' | 'error'
+      message: string
+    }
+
+/**
+ * Owner self-test from Settings: make sure THIS device is registered as an owner push
+ * target, then ask the server to send a test alert after `delaySeconds` so the owner
+ * can lock the phone / close vBiz Me and confirm lock-screen delivery.
+ * Call from a click handler (permission prompts need a user gesture).
+ */
+export async function sendOwnerTestPush(delaySeconds = 10): Promise<OwnerPushTestResult> {
+  if (shouldShowIosHomeScreenPushGuide()) {
+    return {
+      ok: false,
+      reason: 'ios_home_screen',
+      message:
+        'On iPhone, alerts only work from the Home Screen app. In Safari tap Share → Add to Home Screen, open vBiz Me from that icon, sign in, then run this test again.',
+    }
+  }
+  if (!isPushSupported()) {
+    return { ok: false, reason: 'unsupported', message: 'This browser does not support push notifications.' }
+  }
+
+  let permission = readNotificationPermission()
+  if (permission === 'default') {
+    try {
+      permission = await window.Notification.requestPermission()
+    } catch {
+      /* treated as not granted below */
+    }
+  }
+  if (permission !== 'granted') {
+    return {
+      ok: false,
+      reason: 'permission',
+      message:
+        'Notifications are blocked for vBiz Me on this device. Allow them in your browser or phone settings, then try again.',
+    }
+  }
+
+  const token = (await waitForAuthToken(5000)) || store.getState().user.token
+  if (!token) return { ok: false, reason: 'not_signed_in', message: 'Sign in again, then run the test.' }
+
+  const ids = await fetchOwnedProfileIds(token)
+  if (!ids)
+    return { ok: false, reason: 'error', message: 'Could not reach vBiz Me. Check your connection and try again.' }
+  if (!ids.length)
+    return { ok: false, reason: 'no_cards', message: 'Create a card first — alerts are sent for your cards.' }
+
+  const { registered } = await registerOwnerPushForProfiles(ids)
+  const registration = await getReadyRegistration()
+  const subscription = await registration?.pushManager?.getSubscription()
+  if (!registered || !subscription) {
+    return {
+      ok: false,
+      reason: 'not_registered',
+      message: 'This device could not be registered for alerts. Refresh the page and try again.',
+    }
+  }
+
+  const apiRoot = baseUrl.replace(/\/$/, '')
+  try {
+    let res: Response | null = null
+    // The server only accepts a card this user directly owns (400 otherwise).
+    for (const id of ids.slice(0, 5)) {
+      res = await fetch(`${apiRoot}/profiles/${encodeURIComponent(id)}/push/test`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ endpoint: subscription.endpoint, delaySeconds }),
+      })
+      if (res.status !== 400) break
+    }
+    if (!res) return { ok: false, reason: 'no_cards', message: 'Create a card first — alerts are sent for your cards.' }
+    const json = (await res.json().catch(() => null)) as {
+      message?: string
+      data?: { scheduled?: boolean; devices?: number; thisDeviceRegistered?: boolean; delaySeconds?: number }
+    } | null
+    if (!res.ok) {
+      return { ok: false, reason: 'error', message: json?.message || 'Could not send the test alert.' }
+    }
+    const data = json?.data || {}
+    if (!data.scheduled || !data.thisDeviceRegistered) {
+      return {
+        ok: false,
+        reason: 'not_registered',
+        message: 'The server does not have this device registered yet. Refresh the page and try again.',
+      }
+    }
+    return {
+      ok: true,
+      devices: data.devices ?? 1,
+      thisDeviceRegistered: true,
+      delaySeconds: data.delaySeconds ?? delaySeconds,
+    }
+  } catch {
+    return { ok: false, reason: 'error', message: 'Could not reach vBiz Me. Check your connection and try again.' }
   }
 }

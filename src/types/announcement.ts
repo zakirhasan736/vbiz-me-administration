@@ -68,4 +68,6 @@ export type ClearLiveAnnouncementResult = {
 export type ActiveAnnouncementPayload = {
   banner: Announcement | null
   inbox: Announcement[]
+  /** Specific-card announcements for this login’s own cards. Empty for everyone else. */
+  cardBanners: Announcement[]
 }

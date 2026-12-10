@@ -541,6 +541,8 @@ export default function AdminMyCards() {
                   targetProfileId: noticeCard.id,
                   deliver: !options.onlyBackoffice,
                   onlyBackoffice: options.onlyBackoffice,
+                  mediaUrl: options.mediaUrl,
+                  mediaKind: options.mediaKind,
                 }).unwrap()
                 notify.success(
                   options.onlyBackoffice

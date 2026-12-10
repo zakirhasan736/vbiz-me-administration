@@ -1504,6 +1504,8 @@ export default function AdminVCards() {
                     targetProfileId: noticeCard.id,
                     deliver: !options.onlyBackoffice,
                     onlyBackoffice: options.onlyBackoffice,
+                    mediaUrl: options.mediaUrl,
+                    mediaKind: options.mediaKind,
                   }).unwrap()
                   published = true
                 } catch (error) {
@@ -1528,6 +1530,9 @@ export default function AdminVCards() {
                         ...(options.onlyBackoffice
                           ? { onlyBackoffice: '1', sendPush: '0' }
                           : { showPublic: '1', sendPush: '0' }),
+                        ...(options.mediaUrl && options.mediaKind
+                          ? { mediaUrl: options.mediaUrl, mediaKind: options.mediaKind }
+                          : {}),
                       },
                     }).unwrap()
                     published = true

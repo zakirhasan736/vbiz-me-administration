@@ -27,6 +27,10 @@ export type DisplayFieldConfig = {
   customValue?: string
   /** Avatar image/video crop: drag position, zoom, and frame height. */
   mediaFrame?: ProfileMediaFrame
+  /** YouTube / external clip start in seconds. Omitted or 0 starts at the beginning. */
+  clipStart?: number
+  /** YouTube / external clip end in seconds. Omitted means play through. */
+  clipEnd?: number
 }
 
 export type VCardDisplaySettings = {
@@ -88,6 +92,12 @@ export function normalizeFieldConfig(config: DisplayFieldConfig): DisplayFieldCo
   if (dark) next.dark = dark
 
   if (config.mediaFrame) next.mediaFrame = parseProfileMediaFrame(config.mediaFrame)
+  if (typeof config.clipStart === 'number' && Number.isFinite(config.clipStart) && config.clipStart > 0) {
+    next.clipStart = config.clipStart
+  }
+  if (typeof config.clipEnd === 'number' && Number.isFinite(config.clipEnd) && config.clipEnd > 0) {
+    next.clipEnd = config.clipEnd
+  }
 
   return next
 }

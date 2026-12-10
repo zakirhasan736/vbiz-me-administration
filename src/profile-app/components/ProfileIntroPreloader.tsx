@@ -32,6 +32,8 @@ type Props = {
   videoUrl: string
   onSkip: () => void
   skipLabel?: string
+  startSeconds?: number
+  endSeconds?: number | null
 }
 
 function isCoarsePointerDevice() {
@@ -48,7 +50,7 @@ function pickInitialQuality(): IntroQuality {
   })
 }
 
-function YoutubeIntroPreloader({ videoUrl, onSkip, skipLabel }: Props) {
+function YoutubeIntroPreloader({ videoUrl, onSkip, skipLabel, startSeconds = 0, endSeconds = null }: Props) {
   const { unlockHomeMediaSound } = useProfileIntroContext()
   const [muted, setMuted] = useState(true)
   const iframeRef = useRef<HTMLIFrameElement>(null)
@@ -61,9 +63,11 @@ function YoutubeIntroPreloader({ videoUrl, onSkip, skipLabel }: Props) {
         hideChrome: true,
         privacyEnhanced: true,
         enableJsApi: true,
+        startSeconds,
+        endSeconds,
         origin: typeof window !== 'undefined' ? window.location.origin : undefined,
       }),
-    [videoUrl]
+    [endSeconds, startSeconds, videoUrl]
   )
 
   useEffect(() => {
@@ -148,7 +152,13 @@ function YoutubeIntroPreloader({ videoUrl, onSkip, skipLabel }: Props) {
   )
 }
 
-function FileIntroPreloader({ videoUrl, onSkip, skipLabel = 'Skip intro' }: Props) {
+function FileIntroPreloader({
+  videoUrl,
+  onSkip,
+  skipLabel = 'Skip intro',
+  startSeconds = 0,
+  endSeconds = null,
+}: Props) {
   const { unlockHomeMediaSound } = useProfileIntroContext()
   const originalSrc = videoUrl.trim()
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -193,6 +203,24 @@ function FileIntroPreloader({ videoUrl, onSkip, skipLabel = 'Skip intro' }: Prop
       link.remove()
     }
   }, [originalSrc, playbackSrc])
+
+  useEffect(() => {
+    const el = videoRef.current
+    if (!el) return
+    const onLoaded = () => {
+      if (startSeconds > 0 && el.currentTime < startSeconds) el.currentTime = startSeconds
+    }
+    const onTime = () => {
+      if (endSeconds != null && el.currentTime >= endSeconds) onSkip()
+    }
+    el.addEventListener('loadedmetadata', onLoaded)
+    el.addEventListener('timeupdate', onTime)
+    if (el.readyState >= 1) onLoaded()
+    return () => {
+      el.removeEventListener('loadedmetadata', onLoaded)
+      el.removeEventListener('timeupdate', onTime)
+    }
+  }, [endSeconds, onSkip, playbackSrc, startSeconds])
 
   const kickPlay = useCallback(() => {
     const el = videoRef.current

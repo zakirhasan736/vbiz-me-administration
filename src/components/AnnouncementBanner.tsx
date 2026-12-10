@@ -1,7 +1,9 @@
 'use client'
 
+import { AnnouncementMediaOverlay } from '@/components/AnnouncementMediaOverlay'
 import { useAppDispatch, useAppSelector } from '@/hooks/redux'
 import { useOwnerMode } from '@/hooks/useOwnerMode'
+import { readAnnouncementMedia } from '@/lib/announcementMedia'
 import {
   ANNOUNCEMENT_DISMISS_EVENT,
   dismissAnnouncementEverywhere,
@@ -17,7 +19,7 @@ import {
 import type { Announcement, AnnouncementType } from '@/types/announcement'
 import { cn } from '@/utils/cn'
 import { AlertTriangle, CheckCircle2, Info, X } from 'lucide-react'
-import { useCallback, useEffect, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 
 function isDismissed(id: string): boolean {
   return isAnnouncementUserDismissed(id)
@@ -68,6 +70,62 @@ type AnnouncementBannerProps = {
   enabled?: boolean
 }
 
+function BackofficeMediaNotice({ item }: { item: Announcement }) {
+  const dismissed = useIsAnnouncementDismissed(item.id)
+  const media = readAnnouncementMedia(item.meta)
+  const [open, setOpen] = useState(false)
+  const styles = typeStyles[item.type] ?? typeStyles.info
+
+  if (dismissed) return null
+
+  return (
+    <>
+      {media ? (
+        <AnnouncementMediaOverlay
+          open={open}
+          title={item.title}
+          body={item.body}
+          url={media.url}
+          kind={media.kind}
+          onClose={() => setOpen(false)}
+        />
+      ) : null}
+      <div
+        className={cn(
+          'relative z-40 mx-4 mt-4 overflow-hidden rounded-2xl border shadow-sm md:mx-8 lg:mx-auto lg:max-w-7xl',
+          styles.wrap
+        )}
+      >
+        <div className="flex items-start gap-3 px-4 py-3 sm:px-5">
+          <div className="min-w-0 flex-1">
+            <p className="text-[10px] font-black tracking-wider uppercase opacity-70">{item.title || 'Announcement'}</p>
+            <p className="mt-0.5 text-sm leading-snug font-semibold">{item.body}</p>
+            {media ? (
+              <button
+                type="button"
+                onClick={() => setOpen(true)}
+                className={cn('mt-2 inline-flex items-center rounded-lg px-2 py-1 text-xs font-black', styles.button)}
+              >
+                Click to view
+              </button>
+            ) : null}
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              dismissAnnouncementEverywhere(item.id)
+            }}
+            className={cn('shrink-0 rounded-xl p-1.5 transition-colors', styles.button)}
+            aria-label="Dismiss announcement"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+    </>
+  )
+}
+
 function isInboxOnlyAnnouncement(meta?: Record<string, string>) {
   return meta?.channel === 'inbox'
 }
@@ -98,6 +156,9 @@ export default function AnnouncementBanner({ enabled = true }: AnnouncementBanne
   const bannerCandidate = data?.banner
   const banner = isRenderableBanner(bannerCandidate) ? bannerCandidate : null
   const dismissed = useIsAnnouncementDismissed(banner?.id)
+  const media = banner && !dismissed ? readAnnouncementMedia(banner.meta) : null
+  const [openBannerId, setOpenBannerId] = useState<string | null>(null)
+  const mediaOpen = Boolean(banner && media && openBannerId === banner.id)
 
   const dismissBanner = useCallback(
     (id: string) => {
@@ -118,7 +179,7 @@ export default function AnnouncementBanner({ enabled = true }: AnnouncementBanne
     if (!audiences.length) return
 
     const seen = new Set<string>()
-    const toSeed = [...(data?.inbox ?? []), ...(banner ? [banner] : [])]
+    const toSeed = [...(data?.inbox ?? []), ...(data?.cardBanners ?? []), ...(banner ? [banner] : [])]
     for (const item of toSeed) {
       if (!item?.id || !item.title?.trim() || seen.has(item.id)) continue
       seen.add(item.id)
@@ -154,39 +215,77 @@ export default function AnnouncementBanner({ enabled = true }: AnnouncementBanne
     }
   }, [enabled, data, banner, ownerMode, role])
 
-  if (!enabled || !banner || dismissed) {
+  const cardBanners = (data?.cardBanners ?? []).filter(
+    (item) => isRenderableBanner(item) && item.id !== banner?.id && !isAnnouncementUserDismissed(item.id)
+  )
+  const mediaInbox = (data?.inbox ?? []).filter((item) => {
+    if (!item?.id || item.id === banner?.id || cardBanners.some((bannerItem) => bannerItem.id === item.id)) return false
+    if (isAnnouncementUserDismissed(item.id)) return false
+    return Boolean(readAnnouncementMedia(item.meta))
+  })
+
+  if (!enabled || ((!banner || dismissed) && mediaInbox.length === 0 && cardBanners.length === 0)) {
     return null
   }
 
-  const announcement = banner
-  const styles = typeStyles[announcement.type] ?? typeStyles.info
+  const announcement = banner && !dismissed ? banner : null
+  const styles = typeStyles[announcement?.type ?? 'info'] ?? typeStyles.info
   const Icon = styles.Icon
-  const ariaRole = announcement.type === 'warning' ? 'alert' : 'status'
+  const ariaRole = announcement?.type === 'warning' ? 'alert' : 'status'
 
   return (
-    <div
-      role={ariaRole}
-      aria-live={announcement.type === 'warning' ? 'assertive' : 'polite'}
-      className={cn(
-        'relative z-40 mx-4 mt-4 overflow-hidden rounded-2xl border shadow-sm md:mx-8 lg:mx-auto lg:max-w-7xl',
-        styles.wrap
-      )}
-    >
-      <div className="flex items-start gap-3 px-4 py-3 sm:items-center sm:px-5">
-        <Icon className={cn('mt-0.5 h-5 w-5 shrink-0 sm:mt-0', styles.icon)} aria-hidden />
-        <div className="min-w-0 flex-1">
-          <p className="text-[10px] font-black tracking-wider uppercase opacity-70">{announcement.title}</p>
-          <p className="mt-0.5 text-sm leading-snug font-semibold sm:text-[15px]">{announcement.body}</p>
-        </div>
-        <button
-          type="button"
-          onClick={() => dismissBanner(announcement.id)}
-          className={cn('shrink-0 rounded-xl p-1.5 transition-colors', styles.button)}
-          aria-label="Dismiss announcement"
+    <>
+      {announcement && media ? (
+        <AnnouncementMediaOverlay
+          open={mediaOpen}
+          title={announcement.title}
+          body={announcement.body}
+          url={media.url}
+          kind={media.kind}
+          onClose={() => setOpenBannerId(null)}
+        />
+      ) : null}
+      {announcement ? (
+        <div
+          role={ariaRole}
+          aria-live={announcement.type === 'warning' ? 'assertive' : 'polite'}
+          className={cn(
+            'relative z-40 mx-4 mt-4 overflow-hidden rounded-2xl border shadow-sm md:mx-8 lg:mx-auto lg:max-w-7xl',
+            styles.wrap
+          )}
         >
-          <X className="h-4 w-4" />
-        </button>
-      </div>
-    </div>
+          <div className="flex items-start gap-3 px-4 py-3 sm:items-center sm:px-5">
+            <Icon className={cn('mt-0.5 h-5 w-5 shrink-0 sm:mt-0', styles.icon)} aria-hidden />
+            <div className="min-w-0 flex-1">
+              <p className="text-[10px] font-black tracking-wider uppercase opacity-70">{announcement.title}</p>
+              <p className="mt-0.5 text-sm leading-snug font-semibold sm:text-[15px]">{announcement.body}</p>
+              {media ? (
+                <button
+                  type="button"
+                  onClick={() => setOpenBannerId(announcement.id)}
+                  className={cn('mt-2 inline-flex items-center rounded-lg px-2 py-1 text-xs font-black', styles.button)}
+                >
+                  Click to view
+                </button>
+              ) : null}
+            </div>
+            <button
+              type="button"
+              onClick={() => dismissBanner(announcement.id)}
+              className={cn('shrink-0 rounded-xl p-1.5 transition-colors', styles.button)}
+              aria-label="Dismiss announcement"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      ) : null}
+      {cardBanners.map((item) => (
+        <BackofficeMediaNotice key={item.id} item={item} />
+      ))}
+      {mediaInbox.map((item) => (
+        <BackofficeMediaNotice key={item.id} item={item} />
+      ))}
+    </>
   )
 }

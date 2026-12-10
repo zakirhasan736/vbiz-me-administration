@@ -1,13 +1,36 @@
 import { formatPersonalAddressLine, hasPersonalAddressParts, toGoogleMapsSearchUrl } from '@/lib/personalAddress'
 import type { VCardExtraField, VCardPersonal } from '@/types/vcard'
 import type { DisplayFieldConfig } from '@/types/vcardDisplaySettings'
-import { Briefcase, Building2, Globe, Link2, Mail, MapPin, Phone, type LucideIcon } from 'lucide-react'
+import {
+  Award,
+  BadgeCheck,
+  Briefcase,
+  Building2,
+  Calendar,
+  Globe,
+  Hash,
+  Link2,
+  Mail,
+  MapPin,
+  MessageCircle,
+  Phone,
+  UserRound,
+  type LucideIcon,
+} from 'lucide-react'
 
 const EXTRA_ICON_MAP: Record<string, LucideIcon> = {
   Link: Link2,
   Phone: Phone,
   Mail: Mail,
   Location: MapPin,
+  License: BadgeCheck,
+  Website: Globe,
+  WhatsApp: MessageCircle,
+  Company: Building2,
+  User: UserRound,
+  Calendar: Calendar,
+  Award: Award,
+  Id: Hash,
 }
 
 export type ProfileContactItem = {
@@ -254,15 +277,28 @@ export function resolveWhatsappHref(whatsapp: string): string {
   return `https://wa.me/${digits}`
 }
 
+/** Home identity third line. Empty license values stay hidden. */
+export function formatHomeLicenseLine(extraFields: VCardExtraField[] | undefined): string {
+  const row = (extraFields ?? []).find((field) => field.icon === 'License' && field.value.trim())
+  if (!row) return ''
+  const value = row.value.trim()
+  if (/licen[cs]e/i.test(value) || value.includes('#')) return value
+  const label = row.name.trim() || 'License'
+  return `${label} #${value}`
+}
+
 export function buildExtraFieldContactItems(extraFields: VCardExtraField[]): ProfileContactItem[] {
   return extraFields
-    .filter((f) => f.name.trim() && f.value.trim())
-    .map((f) => {
-      const value = f.value.trim()
+    .filter((field) => {
+      if (!field.value.trim()) return false
+      return Boolean(field.name.trim() || field.icon === 'License')
+    })
+    .map((field) => {
+      const value = field.value.trim()
       const isUrl = /^https?:\/\//i.test(value)
       return {
-        icon: EXTRA_ICON_MAP[f.icon] ?? Link2,
-        label: f.name.trim(),
+        icon: EXTRA_ICON_MAP[field.icon] ?? Link2,
+        label: field.name.trim() || 'License',
         value,
         detail: 'Custom',
         isLink: isUrl,

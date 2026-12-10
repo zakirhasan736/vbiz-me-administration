@@ -9,6 +9,16 @@ import { useAppSelector } from '@/hooks/redux'
 import type { CreateCrmEventSubmitPayload } from '@/lib/buildCreateCrmEventPayload'
 import { MediaUploadError, uploadMediaWithProgress } from '@/lib/media/uploadMediaWithProgress'
 import { wishScopeHint, wishScopeLabel } from '@/lib/meetingScope'
+import {
+  defaultScheduleSlot,
+  formatCountdown,
+  formatInstant,
+  toDisplayTime,
+  toTime24,
+  todayInZone,
+  viewerTimeZone,
+  zonedLocalToUtcMs,
+} from '@/lib/wishSendTime'
 import { useGetCrmLeadsQuery } from '@/redux/features/crm/crm.api'
 import { useGetProfilesQuery, type ApiProfile } from '@/redux/features/profiles/profiles.api'
 import { CRM_EVENT_TYPES, type CrmEvent, type CrmEventAttachment, type CrmEventType } from '@/types/crmEvent'
@@ -47,11 +57,6 @@ export type CreateCrmEventModalProps = {
   subtitle?: string
   cardPicker?: 'admin' | 'own'
   personSearch?: boolean
-}
-
-function todayIsoDate() {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
 function selectionFromApiProfile(row: ApiProfile): ProfileOwnerSelection {
@@ -158,7 +163,7 @@ function CreateCrmEventModalContent({
   initialTime = '10:00 AM',
   initialType = 'Birthday Wish',
   title = 'Create Wish & outreach',
-  subtitle = 'Choose a wish type, pick CRM leads, set the USA date/time, and the system auto-sends then.',
+  subtitle = 'Choose a wish type, pick CRM leads, then send it now or schedule it for a specific date and time.',
   cardPicker = 'admin',
   personSearch = false,
 }: CreateCrmEventModalContentProps) {
@@ -179,9 +184,14 @@ function CreateCrmEventModalContent({
     Boolean(groupProfileIds.length || groupCompanyUserId) || useOwnCards
   )
   const [eventType, setEventType] = useState<CrmEventType | string>(initialType)
-  const [eventDate, setEventDate] = useState(initialDate || todayIsoDate())
-  const [eventTime, setEventTime] = useState(initialTime)
   const [timezone, setTimezone] = useState('America/New_York')
+  // Opened from a calendar slot → schedule for that slot; otherwise default to sending now.
+  const [sendMode, setSendMode] = useState<'now' | 'schedule'>(initialDate ? 'schedule' : 'now')
+  const [eventDate, setEventDate] = useState(() => initialDate || defaultScheduleSlot('America/New_York').date)
+  const [eventTime, setEventTime] = useState(() =>
+    initialDate ? toTime24(initialTime) || '10:00' : defaultScheduleSlot('America/New_York').time
+  )
+  const [nowMs, setNowMs] = useState(() => Date.now())
   const [selectedLeadIds, setSelectedLeadIds] = useState<string[]>([])
   const [description, setDescription] = useState('')
   const [attachments, setAttachments] = useState<CrmEventAttachment[]>([])
@@ -207,7 +217,21 @@ function CreateCrmEventModalContent({
   }
 
   const hasDescription = description.trim().length > 0
+  // Live countdown to the scheduled send, ticking every second.
+  useEffect(() => {
+    if (sendMode !== 'schedule') return
+    const timer = window.setInterval(() => setNowMs(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [sendMode])
+
+  const sendAtMs = useMemo(() => zonedLocalToUtcMs(eventDate, eventTime, timezone), [eventDate, eventTime, timezone])
+  const viewerZone = useMemo(() => viewerTimeZone(), [])
+  const scheduleValid = Number.isFinite(sendAtMs)
+  const scheduleInPast = scheduleValid && sendAtMs <= nowMs
+  const scheduleReady = sendMode === 'now' || (scheduleValid && !scheduleInPast)
+
   const canSubmit =
+    scheduleReady &&
     hasDescription &&
     (scope === 'global'
       ? globalHost.trim().length > 0
@@ -306,9 +330,11 @@ function CreateCrmEventModalContent({
             ? groupCompanyUserId || (useOwnCards ? sessionUserId || null : null)
             : null,
         type: eventType,
-        date: eventDate,
-        time: eventTime,
+        // "Send now": the server stamps the current time in this timezone.
+        date: sendMode === 'now' ? todayInZone(timezone) : eventDate,
+        time: sendMode === 'now' ? toDisplayTime(defaultScheduleSlot(timezone).time) : toDisplayTime(eventTime),
         timezone,
+        sendNow: sendMode === 'now',
         description: description.trim(),
         attachments,
         globalHost: scope === 'global' ? globalHost.trim() : undefined,
@@ -518,48 +544,130 @@ function CreateCrmEventModalContent({
                     ))}
                   </select>
                 </div>
-                <div className="space-y-1.5">
-                  <label className="text-[10px] font-semibold tracking-wide text-slate-400 uppercase">Date</label>
-                  <input
-                    type="date"
-                    required
-                    value={eventDate}
-                    onChange={(e) => setEventDate(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-medium text-slate-800 outline-none dark:border-white/10 dark:bg-[#101826] dark:text-white"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <label className="text-[10px] font-semibold tracking-wide text-slate-400 uppercase">
-                    Time (USA local)
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={eventTime}
-                    onChange={(e) => setEventTime(e.target.value)}
-                    placeholder="e.g. 10:00 AM"
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-medium text-slate-800 outline-none dark:border-white/10 dark:bg-[#101826] dark:text-white"
-                  />
-                </div>
-                <div className="space-y-1.5 sm:col-span-2">
-                  <label className="text-[10px] font-semibold tracking-wide text-slate-400 uppercase">
-                    Timezone (USA)
-                  </label>
-                  <select
-                    value={timezone}
-                    onChange={(e) => setTimezone(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-medium text-slate-800 outline-none dark:border-white/10 dark:bg-[#101826] dark:text-white"
-                  >
-                    <option value="America/New_York">Eastern — America/New_York</option>
-                    <option value="America/Chicago">Central — America/Chicago</option>
-                    <option value="America/Denver">Mountain — America/Denver</option>
-                    <option value="America/Los_Angeles">Pacific — America/Los_Angeles</option>
-                    <option value="America/Phoenix">Arizona — America/Phoenix</option>
-                  </select>
-                  <p className="text-[11px] text-slate-500">
-                    Wish auto-sends at this local date/time. Selected leads get email + push; you get CRM in-app + push
-                    confirmation.
-                  </p>
+                <div className="space-y-3 sm:col-span-2">
+                  <span className="text-[10px] font-semibold tracking-wide text-slate-400 uppercase">When to send</span>
+                  <div role="radiogroup" aria-label="When to send" className="grid grid-cols-2 gap-2">
+                    {(
+                      [
+                        { value: 'now', label: 'Send immediately', hint: 'Goes out as soon as you press Send' },
+                        { value: 'schedule', label: 'Specific date & time', hint: 'Pick a day and time to send' },
+                      ] as const
+                    ).map((option) => (
+                      <button
+                        key={option.value}
+                        type="button"
+                        role="radio"
+                        aria-checked={sendMode === option.value}
+                        onClick={() => setSendMode(option.value)}
+                        className={cn(
+                          'rounded-xl border px-3 py-2.5 text-left transition-colors',
+                          sendMode === option.value
+                            ? 'border-slate-950 bg-slate-950 text-white dark:border-rose-500 dark:bg-rose-500/15'
+                            : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 dark:border-white/10 dark:bg-[#101826] dark:text-slate-200'
+                        )}
+                      >
+                        <span className="block text-sm font-semibold">{option.label}</span>
+                        <span
+                          className={cn(
+                            'block text-[11px]',
+                            sendMode === option.value ? 'text-white/75' : 'text-slate-500 dark:text-slate-400'
+                          )}
+                        >
+                          {option.hint}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+
+                  {sendMode === 'schedule' ? (
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                      <div className="space-y-1.5">
+                        <label
+                          htmlFor={`${inputId}-send-date`}
+                          className="text-[10px] font-semibold tracking-wide text-slate-400 uppercase"
+                        >
+                          Date
+                        </label>
+                        <input
+                          id={`${inputId}-send-date`}
+                          type="date"
+                          required
+                          min={todayInZone(timezone, nowMs)}
+                          value={eventDate}
+                          onChange={(e) => setEventDate(e.target.value)}
+                          className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-medium text-slate-800 outline-none dark:border-white/10 dark:bg-[#101826] dark:text-white"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <label
+                          htmlFor={`${inputId}-send-time`}
+                          className="text-[10px] font-semibold tracking-wide text-slate-400 uppercase"
+                        >
+                          Time
+                        </label>
+                        <input
+                          id={`${inputId}-send-time`}
+                          type="time"
+                          required
+                          step={60}
+                          value={eventTime}
+                          onChange={(e) => setEventTime(e.target.value)}
+                          className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-medium text-slate-800 outline-none dark:border-white/10 dark:bg-[#101826] dark:text-white"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <label
+                          htmlFor={`${inputId}-send-tz`}
+                          className="text-[10px] font-semibold tracking-wide text-slate-400 uppercase"
+                        >
+                          Timezone (USA)
+                        </label>
+                        <select
+                          id={`${inputId}-send-tz`}
+                          value={timezone}
+                          onChange={(e) => setTimezone(e.target.value)}
+                          className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-medium text-slate-800 outline-none dark:border-white/10 dark:bg-[#101826] dark:text-white"
+                        >
+                          <option value="America/New_York">Eastern</option>
+                          <option value="America/Chicago">Central</option>
+                          <option value="America/Denver">Mountain</option>
+                          <option value="America/Los_Angeles">Pacific</option>
+                          <option value="America/Phoenix">Arizona</option>
+                        </select>
+                      </div>
+
+                      <div
+                        aria-live="polite"
+                        className={cn(
+                          'rounded-xl border px-3 py-2.5 sm:col-span-3',
+                          scheduleValid && !scheduleInPast
+                            ? 'border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200'
+                            : 'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200'
+                        )}
+                      >
+                        {!scheduleValid ? (
+                          <p className="text-sm font-medium">Pick a date and time to send.</p>
+                        ) : scheduleInPast ? (
+                          <p className="text-sm font-medium">That time has already passed — pick a later time.</p>
+                        ) : (
+                          <>
+                            <p className="text-sm font-semibold tabular-nums">
+                              Sends in {formatCountdown(sendAtMs - nowMs)}
+                            </p>
+                            <p className="mt-0.5 text-[11px] opacity-80">
+                              {formatInstant(sendAtMs, timezone)} {timezone.replace('America/', '').replace('_', ' ')}{' '}
+                              time
+                              {viewerZone !== timezone ? ` · ${formatInstant(sendAtMs)} your time (${viewerZone})` : ''}
+                            </p>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Selected leads get the email and text message right away; you get a CRM confirmation.
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -678,13 +786,19 @@ function CreateCrmEventModalContent({
                 className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-slate-950 py-3 text-xs font-semibold tracking-wide text-white uppercase disabled:opacity-60 dark:bg-rose-500 dark:text-white"
               >
                 {saved ? (
-                  'Created ✓'
+                  sendMode === 'now' ? (
+                    'Sent ✓'
+                  ) : (
+                    'Scheduled ✓'
+                  )
                 ) : isSubmitting ? (
                   <>
-                    <Loader2 className="h-4 w-4 animate-spin" /> Creating…
+                    <Loader2 className="h-4 w-4 animate-spin" /> {sendMode === 'now' ? 'Sending…' : 'Scheduling…'}
                   </>
+                ) : sendMode === 'now' ? (
+                  'Send now'
                 ) : (
-                  'Create Wish & outreach'
+                  'Schedule wish'
                 )}
               </button>
             </div>

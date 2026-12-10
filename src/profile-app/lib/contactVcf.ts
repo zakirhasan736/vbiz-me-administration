@@ -208,7 +208,7 @@ const EMAIL_LABEL = 'Email'
 const PHONE_LABEL = 'Phone'
 const ADDRESS_LABEL = 'Address'
 const WEBSITE_LABEL = 'Website'
-const VCARD_LABEL = 'vCard URL'
+const VCARD_LABEL = 'My vCard URL'
 
 function cleanContactText(value?: string | null): string {
   return (value || '')
@@ -291,6 +291,52 @@ function absoluteProfileUrl(url: string): string {
   return normalizeWebsite(trimmed)
 }
 
+/** Public card address: https://site/vCard/{name} (legacy /v/{name} counts too). */
+function isPublicCardUrl(url: string): boolean {
+  try {
+    const parts = new URL(url).pathname.replace(/\/+$/, '').split('/').filter(Boolean)
+    const root = (parts[0] || '').toLowerCase()
+    return (root === 'vcard' || root === 'v') && Boolean(parts[1])
+  } catch {
+    return false
+  }
+}
+
+function canonicalContactUrl(url: string): string {
+  try {
+    const parsed = new URL(url)
+    const host = parsed.hostname.replace(/^www\./i, '').toLowerCase()
+    const path = (parsed.pathname.replace(/\/+$/, '') || '/').toLowerCase()
+    return `${host}${path}`
+  } catch {
+    return url.trim().replace(/\/+$/, '').toLowerCase()
+  }
+}
+
+/**
+ * Website is only the card owner's own site.
+ * The public card link is a separate single row, even when the owner stored that
+ * same /vCard/{name} address in the website field.
+ */
+function resolveContactLinks(websiteRaw: string, profileRaw: string): { website: string; cardLink: string } {
+  const website = websiteRaw ? normalizeWebsite(websiteRaw) : ''
+  const profileUrl = absoluteProfileUrl(profileRaw)
+  const cardLink = isPublicCardUrl(profileUrl)
+    ? profileUrl
+    : profileUrl && canonicalContactUrl(profileUrl) !== canonicalContactUrl(website)
+      ? profileUrl
+      : isPublicCardUrl(website)
+        ? website
+        : ''
+  const ownerWebsite =
+    website &&
+    !isPublicCardUrl(website) &&
+    (!cardLink || canonicalContactUrl(website) !== canonicalContactUrl(cardLink))
+      ? website
+      : ''
+  return { website: ownerWebsite, cardLink }
+}
+
 /**
  * Android Contacts appends folded PHOTO lines onto the address.
  * One BASE64 line stays the picture. iPhone still needs folded ENCODING=b.
@@ -307,7 +353,8 @@ function pushContactPhoto(lines: string[], photo: VcfPhoto, platform: ContactVcf
 /**
  * Apple Contacts is picky: no CHARSET params, no blank lines, vCard 3.0.
  * Android imports the same file.
- * No NOTE — About Me / profile blurb must not land in the phone’s Notes field.
+ * No NOTE — About Me, and the public card link, must not land in the phone’s Notes field.
+ * The public card link is one row labeled "My vCard URL", never a second Website row.
  */
 export function serializeContactVcf(
   contact: SaveContactCardData,
@@ -332,9 +379,10 @@ export function serializeContactVcf(
   const email = cleanContactText(contact.email)
   const phone = cleanContactText(contact.phone)
   const address = cleanContactText(contact.address)
-  const website = cleanContactText(contact.website) ? normalizeWebsite(contact.website || '') : ''
-  const profileUrl = absoluteProfileUrl(cleanContactText(contact.profileUrl))
-  const cardLink = profileUrl && profileUrl.replace(/\/$/, '') !== website ? profileUrl : ''
+  const { website, cardLink } = resolveContactLinks(
+    cleanContactText(contact.website),
+    cleanContactText(contact.profileUrl)
+  )
 
   let item = 1
   if (platform === 'android') {

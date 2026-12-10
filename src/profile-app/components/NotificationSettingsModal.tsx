@@ -6,6 +6,7 @@ import {
   unsubscribeFromCard,
   updateCardBackendPreferences,
 } from '@/lib/push/config'
+import { clearNotificationDeclinedForCard } from '@/lib/push/notificationExperience'
 import {
   BACKEND_NOTIFICATION_PREFERENCE_OPTIONS,
   DEFAULT_BACKEND_NOTIFICATION_PREFERENCES,
@@ -131,6 +132,7 @@ export const NotificationSettingsModal = ({
   }
 
   const handleReEnable = () => {
+    clearNotificationDeclinedForCard(cardSlug)
     if (onReEnable) {
       onReEnable()
     } else {

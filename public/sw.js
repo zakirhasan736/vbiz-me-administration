@@ -37,7 +37,7 @@ const CATEGORY_ACTION = {
   crm: 'sent a back-office alert',
 }
 
-const OWNER_PUSH_TYPES = new Set(['meeting_alert', 'viewer_return', 'save_contact'])
+const OWNER_PUSH_TYPES = new Set(['meeting_alert', 'viewer_return', 'save_contact', 'owner_test'])
 
 /** Back-office / app routes — must never be rewritten to `/vCard/...`. */
 function isAppDeepLink(url) {
@@ -216,6 +216,7 @@ function normalizePushPayload(raw) {
     speakLine: raw.speakLine || '',
     profileId: raw.profile_id ?? raw.profileId ?? null,
     type: raw.type || '',
+    eventId: firstNonEmpty(raw.eventId, raw.event_id),
   }
 }
 
@@ -364,42 +365,86 @@ function urlBase64ToUint8Array(base64String) {
   return outputArray
 }
 
-async function readStoredOwnerVapidPublicKey() {
+const PUSH_META_CACHE = 'vbiz-owner-push-meta'
+
+async function readPushMeta() {
   try {
-    const cache = await caches.open('vbiz-owner-push-meta')
-    const res = await cache.match('/__vbiz_owner_vapid')
-    if (!res) return ''
+    const cache = await caches.open(PUSH_META_CACHE)
+    const res = (await cache.match('/__vbiz_push_meta')) || (await cache.match('/__vbiz_owner_vapid'))
+    if (!res) return {}
     const json = await res.json()
-    return typeof json?.publicKey === 'string' ? json.publicKey.trim() : ''
+    return json && typeof json === 'object' ? json : {}
   } catch {
-    return ''
+    return {}
+  }
+}
+
+async function writePushMeta(meta) {
+  try {
+    const cache = await caches.open(PUSH_META_CACHE)
+    await cache.put(
+      '/__vbiz_push_meta',
+      new Response(JSON.stringify(meta), { headers: { 'Content-Type': 'application/json' } })
+    )
+  } catch {
+    /* ignore */
   }
 }
 
 /**
- * Browser rotated the push endpoint — resubscribe and tell open clients to
- * re-save owner rows so closed-browser push keeps working after first Allow.
+ * The browser renewed this device's push endpoint. Heal it HERE, without the back office:
+ * resubscribe (if the browser didn't already), then tell the server to move every card
+ * row of the old endpoint to the new one. Before this, the server kept pushing to the dead
+ * endpoint and the owner got nothing until they next opened the back office.
  */
 self.addEventListener('pushsubscriptionchange', (event) => {
   event.waitUntil(
     (async () => {
+      const meta = await readPushMeta()
+      // The visitor turned notifications off. Do not recreate the browser subscription.
+      if (meta.paused === true) return
+      const publicKey = typeof meta.publicKey === 'string' ? meta.publicKey.trim() : ''
+      const oldEndpoint = event.oldSubscription?.endpoint || (typeof meta.endpoint === 'string' ? meta.endpoint : '')
+      let subscription = event.newSubscription || null
       try {
-        const publicKey = await readStoredOwnerVapidPublicKey()
-        if (publicKey && self.registration?.pushManager) {
-          await self.registration.pushManager.subscribe({
+        if (!subscription && self.registration?.pushManager) {
+          subscription = await self.registration.pushManager.getSubscription()
+        }
+        if (!subscription && publicKey && self.registration?.pushManager) {
+          subscription = await self.registration.pushManager.subscribe({
             userVisibleOnly: true,
             applicationServerKey: urlBase64ToUint8Array(publicKey),
           })
         }
       } catch {
-        /* client re-register will recreate */
+        subscription = null
       }
+
+      const json = subscription && typeof subscription.toJSON === 'function' ? subscription.toJSON() : null
+      if (json?.endpoint && json.keys?.p256dh && json.keys?.auth && oldEndpoint && meta.rotateUrl) {
+        try {
+          const res = await fetch(meta.rotateUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify({
+              old_endpoint: oldEndpoint,
+              endpoint: json.endpoint,
+              keys: { p256dh: json.keys.p256dh, auth: json.keys.auth },
+            }),
+          })
+          if (res.ok) await writePushMeta({ ...meta, endpoint: json.endpoint })
+        } catch {
+          /* fall back to client re-register below */
+        }
+      }
+
+      // Belt and braces: any open back office / card re-registers too.
       const clientList = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
       for (const client of clientList) {
         client.postMessage({ type: 'vbiz_push_subscription_changed' })
       }
       try {
-        const cache = await caches.open('vbiz-owner-push-meta')
+        const cache = await caches.open(PUSH_META_CACHE)
         await cache.put('/__vbiz_owner_reregister', new Response('1'))
       } catch {
         /* ignore */
@@ -412,7 +457,8 @@ const CARD_SHELL_CACHE = 'vbiz-public-card-shell-v6'
 const CARD_DATA_CACHE = 'vbiz-public-card-data-v6'
 const CARD_ASSET_CACHE = 'vbiz-public-card-assets-v6'
 /** Dropped: never SW-cache `/_next/static` (stale builder UI). Old `vbiz-next-static-v*` cleared on activate. */
-const MANAGED_CACHES = [CARD_SHELL_CACHE, CARD_DATA_CACHE, CARD_ASSET_CACHE, CARD_PUSH_MEDIA_CACHE]
+// PUSH_META_CACHE must survive SW updates: it holds the key + rotate URL for pushsubscriptionchange.
+const MANAGED_CACHES = [CARD_SHELL_CACHE, CARD_DATA_CACHE, CARD_ASSET_CACHE, CARD_PUSH_MEDIA_CACHE, PUSH_META_CACHE]
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
@@ -488,240 +534,98 @@ function isBackofficePath(pathname) {
   if (path.startsWith('/vcard/') || path.startsWith('/v/')) return false
   if (path.startsWith('/_next/')) return false
   if (path.startsWith('/api/pwa/')) return false
-  if (path.includes('/api/v1/public/')) return false
-  if (path.startsWith('/api/v1/')) return true
-  return (
-    path.startsWith('/login') ||
-    path.startsWith('/register') ||
-    path.startsWith('/forgot-password') ||
-    path.startsWith('/reset-password') ||
-    path.startsWith('/set-password') ||
-    path.startsWith('/dashboard') ||
+  if (
+    path.startsWith('/crm') ||
     path.startsWith('/admin') ||
+    path.startsWith('/dashboard') ||
     path.startsWith('/vcards') ||
     path.startsWith('/settings') ||
-    path.startsWith('/team') ||
-    path.startsWith('/billing') ||
-    path.startsWith('/crm')
+    path.startsWith('/notifications')
   )
-}
-
-function isPublicCardDataRequest(url) {
-  const pathname = String(url.pathname || '').toLowerCase()
-  if (url.origin === self.location.origin && pathname.startsWith('/_next/data/'))
-    return pathname.includes('/vcard/') || pathname.includes('/v/')
-  if (url.origin === self.location.origin && pathname.startsWith('/api/pwa/')) return true
-  return (
-    pathname.includes('/api/v1/public/') ||
-    pathname.includes('/public/dynamic-section/') ||
-    pathname.includes('/public/profile-ai-data/') ||
-    pathname.includes('/public/profiles/') ||
-    pathname.includes('/public/post-types') ||
-    pathname.includes('/public/v/') ||
-    pathname.includes('/public/announcement')
-  )
-}
-
-function isPublicCardAssetRequest(url) {
-  const pathname = String(url.pathname || '').toLowerCase()
-  if (url.origin !== self.location.origin) return false
-  if (pathname.startsWith('/_next/static/')) return false
-  if (pathname.startsWith('/_next/image')) return true
-  if (pathname.startsWith('/vcard/') || pathname.startsWith('/v/')) return true
+    return true
   return false
-}
-
-function shouldHandleFetch(url, request) {
-  const pathname = String(url.pathname || '')
-  if (isBackofficePath(pathname)) return false
-  if (url.origin === self.location.origin && pathname.startsWith('/_next/webpack')) return false
-  if (url.origin === self.location.origin && pathname.includes('hot-update')) return false
-  // Never SW-cache Next build assets. Content hashes already bust; cache-first here
-  // left the card-builder backoffice on stale JS/CSS until a hard refresh (missing
-  // Referer, or a prior public-card visit warming NEXT_STATIC_CACHE).
-  if (url.origin === self.location.origin && pathname.startsWith('/_next/static/')) return false
-  if (request.mode === 'navigate' && isPublicCardPage(pathname)) return true
-  if (isPublicCardMeta(pathname)) return false
-  if (isPublicCardDataRequest(url)) return true
-  if (isPublicCardAssetRequest(url)) return true
-  return false
-}
-
-function cacheNameForUrl(url) {
-  if (isPublicCardDataRequest(url)) return CARD_DATA_CACHE
-  if (isPublicCardAssetRequest(url)) return CARD_ASSET_CACHE
-  return CARD_SHELL_CACHE
-}
-
-async function matchCachedRequest(cache, request) {
-  const hit = await cache.match(request)
-  if (hit) return hit
-
-  try {
-    const url = new URL(request.url)
-    const byHref = await cache.match(url.href)
-    if (byHref) return byHref
-    if (url.origin === self.location.origin) {
-      return (await cache.match(`${url.pathname}${url.search}`)) || (await cache.match(url.pathname))
-    }
-  } catch {
-    /* fall through */
-  }
-
-  return null
-}
-
-function offlineCardDataResponse(request) {
-  let path = ''
-  try {
-    path = new URL(request.url).pathname
-  } catch {
-    path = ''
-  }
-
-  return new Response(
-    JSON.stringify({
-      success: false,
-      data: null,
-      offline: true,
-      path,
-      message:
-        'This tab is not saved for offline yet. Connect to the internet to continue, then keep the card open so vBiz can cache this section.',
-    }),
-    {
-      status: 503,
-      statusText: 'Offline',
-      headers: {
-        'Content-Type': 'application/json',
-        'Cache-Control': 'no-store',
-        'X-vBiz-Offline': '1',
-      },
-    }
-  )
-}
-
-function offlineDocumentResponse(request) {
-  let title = 'vBiz Card'
-  let path = '/'
-  try {
-    const url = new URL(request.url)
-    path = url.pathname
-    const slug = slugFromUrl(url.pathname)
-    if (slug) title = slug
-  } catch {
-    /* keep defaults */
-  }
-
-  return new Response(
-    `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0b0f19"><title>${title}</title><style>html,body{height:100%;margin:0;background:#090d18;color:#f8fafc;font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}body{display:flex;align-items:center;justify-content:center;padding:24px}.card{max-width:420px;border:1px solid rgba(255,255,255,.14);border-radius:28px;background:linear-gradient(145deg,rgba(255,255,255,.08),rgba(255,255,255,.03));box-shadow:0 24px 80px rgba(0,0,0,.35);padding:28px;text-align:center}.icon{width:56px;height:56px;border-radius:18px;margin:0 auto 18px;background:#eab308;color:#111827;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:24px}.eyebrow{margin:0 0 8px;color:#facc15;font-size:11px;font-weight:900;letter-spacing:.14em;text-transform:uppercase}.title{margin:0;font-size:24px;line-height:1.1}.copy{margin:12px 0 0;color:#cbd5e1;font-size:14px;line-height:1.55}.small{margin-top:18px;color:#94a3b8;font-size:12px}.button{display:inline-flex;margin-top:20px;border-radius:999px;background:#f8fafc;color:#0f172a;text-decoration:none;font-size:13px;font-weight:900;padding:12px 16px}</style></head><body><main class="card"><div class="icon">N</div><p class="eyebrow">Offline card</p><h1 class="title">Connect to continue</h1><p class="copy">This installed card opened offline, but this page was not fully saved yet. Connect to the internet, open ${path} once, and wait a few seconds so home and saved tabs stay available offline.</p><a class="button" href="${path}">Try again</a><p class="small">Saved tabs still work offline. Unsaved tabs need an internet connection.</p></main></body></html>`,
-    {
-      status: 200,
-      headers: {
-        'Content-Type': 'text/html; charset=utf-8',
-        'Cache-Control': 'no-store',
-      },
-    }
-  )
 }
 
 async function cachePublicCardUrls(urls) {
+  if (!Array.isArray(urls) || !urls.length) return
+  const cache = await caches.open(CARD_SHELL_CACHE)
   await Promise.all(
-    urls.map(async (raw) => {
+    urls.map(async (url) => {
       try {
-        const url = new URL(raw, self.location.origin)
-        if (url.origin !== self.location.origin) return
-        const request = new Request(url.href, {
-          credentials: 'same-origin',
-          mode: 'same-origin',
-          cache: isPublicCardDataRequest(url) ? 'no-store' : 'default',
-        })
-        const res = await fetch(request)
-        if (!isCacheableResponse(res)) return
-        const cache = await caches.open(cacheNameForUrl(url))
-        await cache.put(request, res.clone())
+        const res = await fetch(url, { credentials: 'same-origin' })
+        if (isCacheableResponse(res)) await cache.put(url, res)
       } catch {
-        /* skip failed URLs */
+        /* ignore */
       }
     })
   )
 }
 
-async function networkFirst(request, cacheName, fallback, options) {
-  const cache = await caches.open(cacheName)
-  const bypassHttpCache = Boolean(options?.bypassHttpCache)
-  try {
-    const res = await fetch(request, bypassHttpCache ? { cache: 'no-store' } : undefined)
-    if (isCacheableResponse(res)) await cache.put(request, res.clone())
-    return res
-  } catch {
-    const hit = await matchCachedRequest(cache, request)
-    if (hit) return hit
-    return fallback ? fallback(request) : Response.error()
-  }
-}
-
-async function publicCardNavigationFallback(request) {
-  const cache = await caches.open(CARD_SHELL_CACHE)
-  try {
-    const url = new URL(request.url)
-    const canonical = `${url.origin}${url.pathname}`
-    return (await cache.match(canonical)) || (await cache.match(url.pathname)) || offlineDocumentResponse(request)
-  } catch {
-    return offlineDocumentResponse(request)
-  }
-}
-
-/**
- * Public-card PWA only. Backoffice, auth, and private APIs pass through.
- * Online card data/settings always network-first; cache is offline fallback.
- */
 self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET') return
-  let url
-  try {
-    url = new URL(event.request.url)
-  } catch {
-    return
-  }
-  if (!shouldHandleFetch(url, event.request)) return
+  const request = event.request
+  if (request.method !== 'GET') return
+  const url = new URL(request.url)
+  if (url.origin !== self.location.origin) return
+  if (isBackofficePath(url.pathname)) return
 
-  const sameOrigin = url.origin === self.location.origin
-
-  if (sameOrigin && event.request.mode === 'navigate' && isPublicCardPage(url.pathname)) {
+  if (isPublicCardPage(url.pathname)) {
     event.respondWith(
-      networkFirst(event.request, CARD_SHELL_CACHE, publicCardNavigationFallback, { bypassHttpCache: true })
+      (async () => {
+        const cache = await caches.open(CARD_SHELL_CACHE)
+        const cached = await cache.match(request)
+        const network = fetch(request)
+          .then(async (res) => {
+            if (isCacheableResponse(res)) await cache.put(request, res.clone())
+            return res
+          })
+          .catch(() => cached)
+        return cached || network
+      })()
     )
     return
   }
 
-  if (isPublicCardDataRequest(url)) {
-    event.respondWith(networkFirst(event.request, CARD_DATA_CACHE, offlineCardDataResponse, { bypassHttpCache: true }))
+  if (isPublicCardMeta(url.pathname)) {
+    event.respondWith(
+      (async () => {
+        const cache = await caches.open(CARD_ASSET_CACHE)
+        const cached = await cache.match(request)
+        const network = fetch(request)
+          .then(async (res) => {
+            if (isCacheableResponse(res)) await cache.put(request, res.clone())
+            return res
+          })
+          .catch(() => cached)
+        return cached || network
+      })()
+    )
     return
-  }
-
-  if (isPublicCardAssetRequest(url)) {
-    event.respondWith(networkFirst(event.request, CARD_ASSET_CACHE))
   }
 })
 
 self.addEventListener('push', (event) => {
-  let payload = normalizePushPayload({})
-
-  if (event.data) {
-    try {
-      payload = normalizePushPayload({ ...payload, ...event.data.json() })
-    } catch {
-      try {
-        payload.body = event.data.text() || payload.body
-      } catch {
-        /* keep defaults */
-      }
-    }
-  }
-
   event.waitUntil(
     (async () => {
-      payload = await resolveCardMedia(payload)
+      let payload = {}
+      try {
+        payload = event.data ? event.data.json() : {}
+      } catch {
+        payload = { title: 'vBiz Me', body: 'You have a new update' }
+      }
+      payload = normalizePushPayload(payload)
+      const meetingAlert = payload.type === 'meeting_alert'
+      const ownerAlert = OWNER_PUSH_TYPES.has(String(payload.type || ''))
+      const tagBase = `vbiz-${payload.slug || payload.profileId || 'general'}-${payload.type || 'update'}`
+      // Same event replaces itself. A different lead (different event id) stays as its own alert.
+      const tag = payload.eventId ? `${tagBase}-${payload.eventId}` : tagBase
+
+      // Nothing before showNotification may stop it: iOS/Chrome treat a push that shows no
+      // notification as abuse and can revoke the subscription.
+      try {
+        payload = await resolveCardMedia(payload)
+      } catch {
+        /* show without card media */
+      }
       // Normalize public card paths only — keep `/crm?tab=…`, `/?contacts=1`, and `#services`.
       if (payload.url && !isAppDeepLink(payload.url) && !/^https?:\/\//i.test(payload.url)) {
         payload.url = normalizeCardUrl(payload.url, payload.slug || slugFromUrl(payload.url))
@@ -747,36 +651,12 @@ self.addEventListener('push', (event) => {
         displayLink: copy.displayLink,
       }
 
-      const iconSource = firstNonEmpty(payload.icon, payload.avatarUrl, payload.avatarImageUrl)
-      const icon = isStaticImageUrl(iconSource)
-        ? toAbsoluteUrl(iconSource)
-        : payload.slug
-          ? toAbsoluteUrl(`/vCard/${payload.slug}/icon/192`)
-          : ''
-
-      const clientList = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
-      const meetingAlert =
-        payload.type === 'meeting_alert' || payload.type === 'viewer_return' || payload.type === 'save_contact'
-
-      for (const client of clientList) {
-        client.postMessage({
-          type: 'vbiz_push',
-          payload: richPayload,
-        })
-      }
-
-      const tag = meetingAlert
-        ? `vbiz-${payload.type}-${payload.profileId || payload.slug || 'card'}-${Date.now()}`
-        : payload.slug
-          ? `vbiz-card-${payload.slug}`
-          : 'vbiz-card-update'
-
-      // Always show OS push after first Allow — backoffice/card open/focused must not mute it.
+      const icon = isStaticImageUrl(payload.icon) ? payload.icon : ''
       const compatibleOptions = {
         body: copy.body,
         data: richPayload,
         tag,
-        requireInteraction: meetingAlert,
+        requireInteraction: ownerAlert,
         silent: false,
         ...(icon ? { icon, badge: icon } : {}),
       }
@@ -788,7 +668,12 @@ self.addEventListener('push', (event) => {
           ...compatibleOptions,
           ...(icon ? { image: icon } : {}),
           renotify: true,
-          actions: [{ action: 'open', title: payload.type === 'meeting_alert' ? 'Open meeting' : 'Open' }],
+          // Android: buzz like a message alert (stronger for owner / meeting alerts).
+          vibrate: ownerAlert ? [200, 100, 200, 100, 300] : [200, 100, 200],
+          actions: [
+            { action: 'open', title: payload.type === 'meeting_alert' ? 'Open meeting' : 'Open card' },
+            { action: 'dismiss', title: 'Dismiss' },
+          ],
         })
       } catch {
         try {
@@ -820,6 +705,11 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
+
+  // Explicit action handling: 'dismiss' just closes; everything else (including body click) opens the deep link.
+  if (event.action === 'dismiss') {
+    return
+  }
 
   const rawUrl = event.notification.data?.url || '/'
   const slug = event.notification.data?.slug || slugFromUrl(rawUrl)
