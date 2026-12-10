@@ -197,8 +197,7 @@ export function NotificationFollowModal({
                       Follow {firstName}
                     </h3>
                     <p className="vbiz-description text-xs leading-snug font-medium">
-                      Push notifications and account SMS when <span className="notranslate">{ownerName}</span> updates
-                      this card.
+                      Push notifications when <span className="notranslate">{ownerName}</span> updates this card.
                     </p>
                   </div>
 
@@ -293,7 +292,9 @@ export function NotificationFollowModal({
                       Account SMS from vBiz Me LLC
                     </p>
                     <ul className="vbiz-description mt-1 list-disc space-y-0.5 pl-4 text-[11px] leading-snug font-medium">
-                      <li>Only if you tap Enable. Frequency varies. Msg & data rates may apply.</li>
+                      <li>
+                        Following this card does not send a text. Msg & data rates may apply to other account texts.
+                      </li>
                       <li>Reply STOP to opt out or HELP for help. Consent is not required to buy.</li>
                     </ul>
                     <p className="mt-1.5 text-[11px] font-semibold">

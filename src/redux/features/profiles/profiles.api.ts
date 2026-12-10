@@ -48,6 +48,15 @@ import { updateVCard } from '@/redux/features/vcards/vcards.slice'
 import type { VCardCustomTab, VCardData, VCardFaqEntry, VCardGeneralPost, VCardRecord } from '@/types/vcard'
 import { createDefaultVCardData } from '@/types/vcard'
 
+export type SmsQuotaAlert = {
+  profileId: string
+  highlighted: true
+  used: number
+  limit: number
+  remaining: number
+  monthKey: string
+}
+
 export type CardChangeHealth = {
   tabs: number
   services: number
@@ -1297,6 +1306,10 @@ const profilesApi = api.injectEndpoints({
       transformResponse: (res: Envelope<ApiProfile>) => res.data,
       providesTags: (_r, _e, id) => [{ type: 'profiles', id }],
     }),
+    getSmsQuota: builder.query<SmsQuotaAlert[], string>({
+      query: (ids) => `/profiles/sms-quota?ids=${encodeURIComponent(ids)}`,
+      transformResponse: (res: Envelope<SmsQuotaAlert[]>) => res.data,
+    }),
     checkSlug: builder.query<
       { slug: string; available: boolean; suggestion: string },
       { slug: string; excludeId?: string }
@@ -2071,6 +2084,7 @@ export { isLocalTempId }
 export const {
   useGetProfilesQuery,
   useGetProfileQuery,
+  useGetSmsQuotaQuery,
   useCheckSlugQuery,
   useCreateProfileMutation,
   useDuplicateProfileMutation,

@@ -237,17 +237,17 @@ export default function PrivacyPolicyPage() {
       </h2>
       <p className="mt-3">
         If you opt in, vBiz Me LLC may send account-related text messages to the mobile number you provide. Those
-        messages may include account notifications, appointments, scheduling alerts, contact activity, profile activity,
-        saved-contact notifications, a confirmation when you save a contact, 1-on-1 time options, schedule reminders,
-        and other service-related communications.
+        messages may include 1-on-1 time options, schedule reminders, wish outreach, birthday wishes, a new saved
+        contact, and a public note. Those owner texts stop when the monthly allowance for the plan is used. Saving a
+        contact does not text the visitor. Repeat card views do not send a text.
       </p>
       <p className="mt-3">
         You opt in on{' '}
         <a href="/sms-consent" className="underline">
           https://app.vbizme.com/sms-consent
         </a>{' '}
-        by entering your mobile number and checking a box that is not pre-checked. The same unchecked checkbox appears
-        on a public vBiz Me card when you open Save Contact or 1-on-1. No text is sent unless you check the box.
+        by entering your mobile number and checking a box that is not pre-checked. An unchecked checkbox also appears on
+        a public vBiz Me card when you request a 1-on-1. You can send that request without a phone number.
       </p>
       <p className="mt-3">The checkbox says: {SMS_VISITOR_CONSENT_TEXT}</p>
       <p className="mt-3">

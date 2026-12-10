@@ -2,6 +2,7 @@
 
 import { SocialClickChip } from '@/components/admin/AdminSocialClickChip'
 import { CardAvatarThumb } from '@/components/CardAvatarThumb'
+import { SmsQuotaBanner } from '@/components/sms/SmsQuotaHighlight'
 import { isCorporateTeamMemberCard } from '@/lib/admin/adminCardBadge'
 import type { AdminCard } from '@/lib/admin/adminCardShape'
 import { adminCardAvatarUrl } from '@/lib/admin/adminCardShape'
@@ -286,6 +287,7 @@ export default function VCardDetailSidebar({
         </div>
 
         <div className="min-w-0 flex-1 space-y-6 overflow-x-hidden overflow-y-auto px-4 py-5 sm:px-5">
+          <SmsQuotaBanner profileId={card.id} />
           {/* Contact — plain readable rows */}
           <Section title="Contact details" icon={Mail}>
             <div className="border-slate-150 divide-y divide-slate-100 overflow-hidden rounded-2xl border dark:divide-white/5 dark:border-white/10">

@@ -9,6 +9,7 @@ import { ConfirmModal } from '@/components/ConfirmModal'
 import { VCardCardTimestamps } from '@/components/dashboard/vcard/VCardCardTimestamps'
 import { VCardOverflowMenu } from '@/components/dashboard/vcard/VCardOverflowMenu'
 import { VCardVisibilityToggle } from '@/components/dashboard/vcard/VCardVisibilityToggle'
+import { SmsQuotaBanner, useCardSmsQuota } from '@/components/sms/SmsQuotaHighlight'
 import type { AdminCard } from '@/lib/admin/adminCardShape'
 import { adminCardAvatarUrl } from '@/lib/admin/adminCardShape'
 import { getCardSocialClickStats } from '@/lib/adminSocialStats'
@@ -247,6 +248,8 @@ export default function VCardTeamCard({
     }
   }
 
+  const textLimitReached = Boolean(useCardSmsQuota(card.id)?.highlighted)
+
   return (
     <div
       ref={cardRef}
@@ -265,9 +268,11 @@ export default function VCardTeamCard({
             : status === 'paused'
               ? 'border-amber-500/20 hover:border-amber-400/40'
               : 'border-slate-200/60 hover:border-slate-400 dark:border-white/5 dark:hover:border-white/20',
+        textLimitReached && !isNewlyDuplicated && 'border-2 border-amber-500 ring-2 ring-amber-400',
         className
       )}
     >
+      {textLimitReached ? <SmsQuotaBanner profileId={card.id} compact /> : null}
       {isNewlyDuplicated ? (
         <span className="bg-primary-600 absolute -top-2.5 left-1/2 z-20 -translate-x-1/2 rounded-full px-2.5 py-0.5 text-[9px] font-black tracking-wider text-white uppercase shadow-sm">
           {highlightLabel === 'activated'

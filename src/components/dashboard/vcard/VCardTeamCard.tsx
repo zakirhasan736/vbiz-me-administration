@@ -3,6 +3,7 @@
 import { AlertModal } from '@/components/AlertModal'
 import { CardAvatarThumb } from '@/components/CardAvatarThumb'
 import { ConfirmModal } from '@/components/ConfirmModal'
+import { SmsQuotaBanner, useCardSmsQuota } from '@/components/sms/SmsQuotaHighlight'
 import { useAppDispatch } from '@/hooks/redux'
 import { useAccountStatus } from '@/hooks/useAccountStatus'
 import { ACCOUNT_PAUSED_VCARD_MESSAGE, ACCOUNT_SUSPENDED_MESSAGE } from '@/lib/accountStatus'
@@ -257,6 +258,7 @@ export function VCardTeamCard({
     }
   }
 
+  const textLimitReached = Boolean(useCardSmsQuota(card.id)?.highlighted)
   const isCorporate = mode === 'corporate'
   const label = badgeLabel || (isCorporate ? 'Corporate' : 'Single')
   const handleRootClick = () => {
@@ -287,9 +289,11 @@ export function VCardTeamCard({
         !isNewlyDuplicated && status === 'inactive' && 'border-slate-200/80',
         !isNewlyDuplicated && status === 'paused' && 'border-amber-500/25',
         !isNewlyDuplicated && status === 'suspended' && 'border-rose-500/25',
-        dragged && 'opacity-50 ring-2 ring-indigo-400'
+        dragged && 'opacity-50 ring-2 ring-indigo-400',
+        textLimitReached && !isNewlyDuplicated && 'border-2 border-amber-500 ring-2 ring-amber-400'
       )}
     >
+      {textLimitReached ? <SmsQuotaBanner profileId={card.id} compact /> : null}
       {isNewlyDuplicated ? (
         <span className="bg-primary-600 absolute -top-2.5 left-1/2 z-20 -translate-x-1/2 rounded-full px-2.5 py-0.5 text-[9px] font-black tracking-wider text-white uppercase shadow-sm">
           {highlightLabel === 'activated'

@@ -11,6 +11,7 @@ import { DuplicateTeamMemberModal, type DuplicateTeamMemberInput } from '@/compo
 import { CardLifecycleTabs } from '@/components/dashboard/vcard/CardLifecycleTabs'
 import { NoticeModal, type NoticeType } from '@/components/dashboard/vcard/NoticeModal'
 import { VCardDirectoryListSkeleton } from '@/components/dashboard/vcard/VCardDirectoryListSkeleton'
+import { SmsQuotaAlerts } from '@/components/sms/SmsQuotaHighlight'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { CreateCardLauncher } from '@/components/vcard/create-agent/CreateCardLauncher'
 import { useAppDispatch, useAppSelector } from '@/hooks/redux'
@@ -972,133 +973,135 @@ export default function AdminVCards() {
       {showListSkeleton ? (
         <VCardDirectoryListSkeleton gridClassName="pt-2" />
       ) : (
-        <div className="grid grid-cols-1 gap-6 pt-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          <CreateCardLauncher requireOwnerAssignment>
-            {(open) => (
-              <div
-                role="button"
-                tabIndex={0}
-                onClick={() => {
-                  setCurrentEditingCardId(null)
-                  open()
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault()
+        <SmsQuotaAlerts profileIds={cards.map((card) => card.id)}>
+          <div className="grid grid-cols-1 gap-6 pt-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            <CreateCardLauncher requireOwnerAssignment>
+              {(open) => (
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => {
                     setCurrentEditingCardId(null)
                     open()
-                  }
-                }}
-                className="group flex min-h-87.5 cursor-pointer flex-col items-center justify-center rounded-[28px] border-2 border-dashed border-slate-200 bg-slate-50 p-6 text-center transition-all hover:border-indigo-500/30 hover:bg-slate-100 dark:border-white/10 dark:bg-[#070a13] dark:hover:bg-white/2"
-              >
-                <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-slate-200 bg-white text-slate-400 shadow-sm transition-all group-hover:scale-110 group-hover:border-indigo-600 group-hover:bg-indigo-600 group-hover:text-white dark:border-white/10 dark:bg-[#0b0f19]">
-                  <Plus className="h-6 w-6" strokeWidth={2.5} />
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault()
+                      setCurrentEditingCardId(null)
+                      open()
+                    }
+                  }}
+                  className="group flex min-h-87.5 cursor-pointer flex-col items-center justify-center rounded-[28px] border-2 border-dashed border-slate-200 bg-slate-50 p-6 text-center transition-all hover:border-indigo-500/30 hover:bg-slate-100 dark:border-white/10 dark:bg-[#070a13] dark:hover:bg-white/2"
+                >
+                  <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-slate-200 bg-white text-slate-400 shadow-sm transition-all group-hover:scale-110 group-hover:border-indigo-600 group-hover:bg-indigo-600 group-hover:text-white dark:border-white/10 dark:bg-[#0b0f19]">
+                    <Plus className="h-6 w-6" strokeWidth={2.5} />
+                  </div>
+                  <h3 className="text-[15px] font-bold text-slate-900 dark:text-white">Create New Card</h3>
+                  <p className="mt-1 max-w-50 text-[12px] leading-relaxed font-medium text-slate-500 dark:text-slate-400">
+                    Add a dynamic digital business card to your directory.
+                  </p>
                 </div>
-                <h3 className="text-[15px] font-bold text-slate-900 dark:text-white">Create New Card</h3>
-                <p className="mt-1 max-w-50 text-[12px] leading-relaxed font-medium text-slate-500 dark:text-slate-400">
-                  Add a dynamic digital business card to your directory.
+              )}
+            </CreateCardLauncher>
+
+            {cards.map((card, i) => {
+              const contactSaves = Number(card.saveCount || 0)
+              const badge = resolveDirectoryBadge(card)
+              const directoryNotice = resolveDirectoryCardNotice(card)
+
+              return (
+                <VCardTeamCard
+                  key={card.id || i}
+                  card={card}
+                  badgeLabel={badge?.label}
+                  badgeTone={badge?.tone}
+                  contactSaves={contactSaves}
+                  showCheckbox
+                  selected={selectedCardIds.includes(card.id)}
+                  onToggleSelect={() => toggleCardSelection(card.id)}
+                  showDragHandle={false}
+                  showNotice
+                  onNotice={() => openNoticeForCard(card)}
+                  cardNoticeText={directoryNotice.text}
+                  cardNoticeType={directoryNotice.type}
+                  noticeVersion={noticeVersion}
+                  onCardClick={() => openPanel(card)}
+                  onTrends={() => setTrendsCard(card)}
+                  onEmail={() => openEmailForCard(card)}
+                  onCall={() => openCallForCard(card)}
+                  onSchedule={() => openScheduleForCard(card)}
+                  onEdit={() => {
+                    setAdminEditorReturnPath(ADMIN_VCARDS_PATH)
+                    setCurrentEditingCardId(card.id || null)
+                    router.push(buildEditorSectionPath('/vcards/edit', 'home', card.id))
+                  }}
+                  onSettings={() => {
+                    setAdminEditorReturnPath(ADMIN_VCARDS_PATH)
+                    setCurrentEditingCardId(card.id || null)
+                    router.push(buildEditorSettingsPath('/vcards/edit', 'info', card.id))
+                  }}
+                  onView={() => window.open(getVCardPublicUrl(card.slug || 'profile'), '_blank')}
+                  onPanel={() => openPanel(card)}
+                  onQr={() =>
+                    openQrModal(
+                      getVCardPublicUrl(card.slug || 'profile'),
+                      personalField(card.personal, 'fullName') || undefined,
+                      adminCardAvatarUrl(card)
+                    )
+                  }
+                  onDuplicate={() => void handleDuplicateCard(card)}
+                  duplicateDisabled={isCorporateTeamMemberCard(card)}
+                  duplicateTitle={isCorporateTeamMemberCard(card) ? CORPORATE_MEMBER_DUPLICATE_REASON : undefined}
+                  isDuplicating={duplicatingCardId === card.id}
+                  isNewlyDuplicated={
+                    isNewCardHighlight(typeof card.createdAt === 'string' ? card.createdAt : undefined) ||
+                    highlightedDuplicatedId === card.id ||
+                    highlightedActivatedId === card.id ||
+                    highlightedPausedId === card.id
+                  }
+                  highlightLabel={
+                    highlightedActivatedId === card.id
+                      ? 'activated'
+                      : highlightedPausedId === card.id
+                        ? 'paused'
+                        : newCardHighlightLabel(
+                              typeof card.duplicatedFrom === 'string' ? card.duplicatedFrom : undefined
+                            ) === 'duplicated' || highlightedDuplicatedId === card.id
+                          ? 'duplicated'
+                          : 'new'
+                  }
+                  onActivatedFromDraft={handleActivatedFromDraft}
+                  onDeleted={async (id) => {
+                    setSelectedCardIds((prev) => prev.filter((x) => x !== id))
+                    if (panelCard?.id === id) setPanelCard(null)
+                    if (trendsCard?.id === id) setTrendsCard(null)
+                    notify.info('Card deleted successfully.')
+                    void refreshListFromStart()
+                  }}
+                />
+              )
+            })}
+
+            {!showListSkeleton && cards.length === 0 && (
+              <div className="col-span-full rounded-2xl border border-dashed border-slate-200 px-6 py-16 text-center dark:border-white/10">
+                <p className="text-sm font-bold text-slate-600 dark:text-slate-300">
+                  {shortSearch
+                    ? `Enter at least ${MIN_IDENTITY_SEARCH_CHARACTERS} characters to search.`
+                    : lifecycleTab === 'draft'
+                      ? 'No draft cards.'
+                      : 'No active cards match these filters.'}
+                </p>
+                <p className="mt-1 text-xs font-semibold text-slate-400">
+                  {shortSearch
+                    ? 'No search request is sent for one- or two-character queries.'
+                    : lifecycleTab === 'draft'
+                      ? 'Incomplete cards appear here until they are published.'
+                      : 'Clear filters, check Draft, or create a new card.'}
                 </p>
               </div>
             )}
-          </CreateCardLauncher>
-
-          {cards.map((card, i) => {
-            const contactSaves = Number(card.saveCount || 0)
-            const badge = resolveDirectoryBadge(card)
-            const directoryNotice = resolveDirectoryCardNotice(card)
-
-            return (
-              <VCardTeamCard
-                key={card.id || i}
-                card={card}
-                badgeLabel={badge?.label}
-                badgeTone={badge?.tone}
-                contactSaves={contactSaves}
-                showCheckbox
-                selected={selectedCardIds.includes(card.id)}
-                onToggleSelect={() => toggleCardSelection(card.id)}
-                showDragHandle={false}
-                showNotice
-                onNotice={() => openNoticeForCard(card)}
-                cardNoticeText={directoryNotice.text}
-                cardNoticeType={directoryNotice.type}
-                noticeVersion={noticeVersion}
-                onCardClick={() => openPanel(card)}
-                onTrends={() => setTrendsCard(card)}
-                onEmail={() => openEmailForCard(card)}
-                onCall={() => openCallForCard(card)}
-                onSchedule={() => openScheduleForCard(card)}
-                onEdit={() => {
-                  setAdminEditorReturnPath(ADMIN_VCARDS_PATH)
-                  setCurrentEditingCardId(card.id || null)
-                  router.push(buildEditorSectionPath('/vcards/edit', 'home', card.id))
-                }}
-                onSettings={() => {
-                  setAdminEditorReturnPath(ADMIN_VCARDS_PATH)
-                  setCurrentEditingCardId(card.id || null)
-                  router.push(buildEditorSettingsPath('/vcards/edit', 'info', card.id))
-                }}
-                onView={() => window.open(getVCardPublicUrl(card.slug || 'profile'), '_blank')}
-                onPanel={() => openPanel(card)}
-                onQr={() =>
-                  openQrModal(
-                    getVCardPublicUrl(card.slug || 'profile'),
-                    personalField(card.personal, 'fullName') || undefined,
-                    adminCardAvatarUrl(card)
-                  )
-                }
-                onDuplicate={() => void handleDuplicateCard(card)}
-                duplicateDisabled={isCorporateTeamMemberCard(card)}
-                duplicateTitle={isCorporateTeamMemberCard(card) ? CORPORATE_MEMBER_DUPLICATE_REASON : undefined}
-                isDuplicating={duplicatingCardId === card.id}
-                isNewlyDuplicated={
-                  isNewCardHighlight(typeof card.createdAt === 'string' ? card.createdAt : undefined) ||
-                  highlightedDuplicatedId === card.id ||
-                  highlightedActivatedId === card.id ||
-                  highlightedPausedId === card.id
-                }
-                highlightLabel={
-                  highlightedActivatedId === card.id
-                    ? 'activated'
-                    : highlightedPausedId === card.id
-                      ? 'paused'
-                      : newCardHighlightLabel(
-                            typeof card.duplicatedFrom === 'string' ? card.duplicatedFrom : undefined
-                          ) === 'duplicated' || highlightedDuplicatedId === card.id
-                        ? 'duplicated'
-                        : 'new'
-                }
-                onActivatedFromDraft={handleActivatedFromDraft}
-                onDeleted={async (id) => {
-                  setSelectedCardIds((prev) => prev.filter((x) => x !== id))
-                  if (panelCard?.id === id) setPanelCard(null)
-                  if (trendsCard?.id === id) setTrendsCard(null)
-                  notify.info('Card deleted successfully.')
-                  void refreshListFromStart()
-                }}
-              />
-            )
-          })}
-
-          {!showListSkeleton && cards.length === 0 && (
-            <div className="col-span-full rounded-2xl border border-dashed border-slate-200 px-6 py-16 text-center dark:border-white/10">
-              <p className="text-sm font-bold text-slate-600 dark:text-slate-300">
-                {shortSearch
-                  ? `Enter at least ${MIN_IDENTITY_SEARCH_CHARACTERS} characters to search.`
-                  : lifecycleTab === 'draft'
-                    ? 'No draft cards.'
-                    : 'No active cards match these filters.'}
-              </p>
-              <p className="mt-1 text-xs font-semibold text-slate-400">
-                {shortSearch
-                  ? 'No search request is sent for one- or two-character queries.'
-                  : lifecycleTab === 'draft'
-                    ? 'Incomplete cards appear here until they are published.'
-                    : 'Clear filters, check Draft, or create a new card.'}
-              </p>
-            </div>
-          )}
-        </div>
+          </div>
+        </SmsQuotaAlerts>
       )}
 
       <div className="flex flex-col items-center justify-center gap-3 border-t border-slate-100 pt-4 dark:border-white/5">

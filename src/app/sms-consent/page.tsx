@@ -47,18 +47,10 @@ export default function SmsConsentPage() {
 
       <h2 className="mt-10 text-lg font-semibold text-slate-950 dark:text-white">In-product consent (also optional)</h2>
       <p className="mt-2 text-sm leading-relaxed">
-        On a public vBiz Me card, Save Contact and 1-on-1 also show an unchecked SMS consent checkbox. Visitors can
-        complete those flows without SMS by leaving the box unchecked (and may omit a phone number when the form allows
-        it). Consent is never a required condition of using the card.
+        On a public vBiz Me card, 1-on-1 shows an unchecked SMS consent checkbox. Visitors can send a 1-on-1 request
+        without SMS by leaving the box unchecked and omitting a phone number. Saving a contact does not send a text.
+        Consent is never a required condition of using the card.
       </p>
-      <figure className="mt-4">
-        {/* eslint-disable-next-line @next/next/no-img-element -- static compliance screenshot for A2P reviewers */}
-        <img
-          src="/sms-opt-in/save-contact.png"
-          alt="Save Contact screen with an unchecked optional SMS consent checkbox, phone field, Privacy Policy, and Terms."
-          className="w-full rounded-xl border border-slate-200 dark:border-white/10"
-        />
-      </figure>
       <figure className="mt-4">
         {/* eslint-disable-next-line @next/next/no-img-element -- static compliance screenshot for A2P reviewers */}
         <img

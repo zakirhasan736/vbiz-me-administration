@@ -1,6 +1,7 @@
 'use client'
 
 import { AlertModal } from '@/components/AlertModal'
+import { SmsQuotaBanner } from '@/components/sms/SmsQuotaHighlight'
 import {
   isCardPaused,
   isOwnerCardLocked,
@@ -269,6 +270,7 @@ export function VCardDetailSidebar({
         </div>
 
         <div className="min-w-0 flex-1 space-y-6 overflow-x-hidden overflow-y-auto px-4 py-5 sm:px-5">
+          <SmsQuotaBanner profileId={card.id} />
           <Section title="Contact details" icon={Mail}>
             <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-100 dark:divide-white/5 dark:border-white/10">
               <div className="flex items-center gap-3 bg-white px-3.5 py-3 dark:bg-white/2">

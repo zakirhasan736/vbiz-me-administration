@@ -22,6 +22,7 @@ import {
   type NoticeType,
 } from '@/components/dashboard/vcard'
 import { VCardTeamCard } from '@/components/dashboard/vcard/VCardTeamCard'
+import { SmsQuotaAlerts } from '@/components/sms/SmsQuotaHighlight'
 import { useVCardContactActions } from '@/hooks/useVCardContactActions'
 import { isNewCardHighlight, newCardHighlightLabel } from '@/lib/cardHighlight'
 import {
@@ -254,71 +255,76 @@ export default function TeamVCardsView() {
           onCreate={goCreate}
         />
       ) : (
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {filteredCards.map((card, idx) => {
-            const serverNotice = noticeForCard(card.id, teamNotices)
-            const contact = contactHandlersForCard(card)
-            return (
-              <VCardTeamCard
-                key={card.id}
-                card={card}
-                mode="corporate"
-                badgeLabel="Corporate Team Member"
-                showCheckbox
-                selected={selectedIds.includes(card.id)}
-                onToggleSelect={() => toggleSelect(card.id)}
-                showDragHandle
-                dragged={directory.draggedIndex === idx}
-                onDragStart={(e: DragEvent) => {
-                  directory.handleDragStart(idx)
-                  e.dataTransfer.effectAllowed = 'move'
-                }}
-                onDragOver={(e: DragEvent) => e.preventDefault()}
-                onDrop={(e: DragEvent) => {
-                  e.preventDefault()
-                  directory.handleDragDrop(filteredCards, idx)
-                }}
-                onCardClick={() => setPanelCardId(card.id)}
-                onOpenQr={() => openQr(card)}
-                onPanel={(c) => setPanelCardId(c.id)}
-                onNotice={openPromptNotice}
-                onEmail={contact.onEmail}
-                onCall={contact.onCall}
-                onSchedule={contact.onSchedule}
-                noticeVersion={noticeVersion}
-                cardNoticeText={serverNotice?.text ?? null}
-                cardNoticeType={serverNotice ? noticeTypeFromTeamNotice(serverNotice) : null}
-                canDuplicate={directory.canCreate && !isCorporateGroupMemberCard(card)}
-                duplicateDisabledReason={
-                  isCorporateGroupMemberCard(card) ? CORPORATE_MEMBER_DUPLICATE_REASON : directory.createDisabledReason
-                }
-                onDuplicate={isCorporateGroupMemberCard(card) ? undefined : () => void handleDuplicate(card)}
-                isDuplicating={duplicatingCardId === card.id}
-                isNewlyDuplicated={
-                  isNewCardHighlight(card.createdAt) ||
-                  highlightedDuplicatedId === card.id ||
-                  highlightedActivatedId === card.id
-                }
-                highlightLabel={
-                  highlightedActivatedId === card.id
-                    ? 'activated'
-                    : newCardHighlightLabel(card.duplicatedFrom) === 'duplicated' || highlightedDuplicatedId === card.id
-                      ? 'duplicated'
-                      : 'new'
-                }
-                onActivatedFromDraft={handleActivatedFromDraft}
-                onTrends={() => setTrendsCard(card)}
+        <SmsQuotaAlerts profileIds={filteredCards.map((card) => card.id)}>
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {filteredCards.map((card, idx) => {
+              const serverNotice = noticeForCard(card.id, teamNotices)
+              const contact = contactHandlersForCard(card)
+              return (
+                <VCardTeamCard
+                  key={card.id}
+                  card={card}
+                  mode="corporate"
+                  badgeLabel="Corporate Team Member"
+                  showCheckbox
+                  selected={selectedIds.includes(card.id)}
+                  onToggleSelect={() => toggleSelect(card.id)}
+                  showDragHandle
+                  dragged={directory.draggedIndex === idx}
+                  onDragStart={(e: DragEvent) => {
+                    directory.handleDragStart(idx)
+                    e.dataTransfer.effectAllowed = 'move'
+                  }}
+                  onDragOver={(e: DragEvent) => e.preventDefault()}
+                  onDrop={(e: DragEvent) => {
+                    e.preventDefault()
+                    directory.handleDragDrop(filteredCards, idx)
+                  }}
+                  onCardClick={() => setPanelCardId(card.id)}
+                  onOpenQr={() => openQr(card)}
+                  onPanel={(c) => setPanelCardId(c.id)}
+                  onNotice={openPromptNotice}
+                  onEmail={contact.onEmail}
+                  onCall={contact.onCall}
+                  onSchedule={contact.onSchedule}
+                  noticeVersion={noticeVersion}
+                  cardNoticeText={serverNotice?.text ?? null}
+                  cardNoticeType={serverNotice ? noticeTypeFromTeamNotice(serverNotice) : null}
+                  canDuplicate={directory.canCreate && !isCorporateGroupMemberCard(card)}
+                  duplicateDisabledReason={
+                    isCorporateGroupMemberCard(card)
+                      ? CORPORATE_MEMBER_DUPLICATE_REASON
+                      : directory.createDisabledReason
+                  }
+                  onDuplicate={isCorporateGroupMemberCard(card) ? undefined : () => void handleDuplicate(card)}
+                  isDuplicating={duplicatingCardId === card.id}
+                  isNewlyDuplicated={
+                    isNewCardHighlight(card.createdAt) ||
+                    highlightedDuplicatedId === card.id ||
+                    highlightedActivatedId === card.id
+                  }
+                  highlightLabel={
+                    highlightedActivatedId === card.id
+                      ? 'activated'
+                      : newCardHighlightLabel(card.duplicatedFrom) === 'duplicated' ||
+                          highlightedDuplicatedId === card.id
+                        ? 'duplicated'
+                        : 'new'
+                  }
+                  onActivatedFromDraft={handleActivatedFromDraft}
+                  onTrends={() => setTrendsCard(card)}
+                />
+              )
+            })}
+            {lifecycleTab === 'active' ? (
+              <TeamVCardsCreatePlaceholder
+                canCreate={directory.canCreate}
+                quotaLimit={directory.quotaLimit}
+                onAddMember={ownerSourceCard ? () => handleDuplicate(ownerSourceCard) : undefined}
               />
-            )
-          })}
-          {lifecycleTab === 'active' ? (
-            <TeamVCardsCreatePlaceholder
-              canCreate={directory.canCreate}
-              quotaLimit={directory.quotaLimit}
-              onAddMember={ownerSourceCard ? () => handleDuplicate(ownerSourceCard) : undefined}
-            />
-          ) : null}
-        </div>
+            ) : null}
+          </div>
+        </SmsQuotaAlerts>
       )}
 
       <TeamVCardsBulkBar

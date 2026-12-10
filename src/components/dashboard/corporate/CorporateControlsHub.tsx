@@ -8,6 +8,7 @@ import {
 } from '@/components/dashboard/corporate/CorporateContactSavesPanel'
 import { CorporateLeadNotesRepliesPanel } from '@/components/dashboard/corporate/CorporateLeadNotesRepliesPanel'
 import { VCardTeamCard } from '@/components/dashboard/vcard/VCardTeamCard'
+import { SmsQuotaAlerts } from '@/components/sms/SmsQuotaHighlight'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { isNewCardHighlight, newCardHighlightLabel } from '@/lib/cardHighlight'
 import { noticeForCard, noticeTypeFromTeamNotice } from '@/lib/cardNotice'
@@ -346,65 +347,67 @@ export function CorporateControlsHub({
                 {activeProfilesLabel} Active Profiles
               </span>
             </div>
-            <div className="grid grid-cols-1 gap-6 bg-slate-50/20 p-8 md:grid-cols-2 lg:grid-cols-3 dark:bg-black/10">
-              {cards.map((card, idx) => {
-                const serverNotice = noticeForCard(card.id, teamNotices)
-                const contact = contactHandlersForCard?.(card)
-                return (
-                  <VCardTeamCard
-                    key={card.id}
-                    card={card}
-                    mode="corporate"
-                    badgeLabel="Corporate Team Member"
-                    showDragHandle
-                    dragged={draggedIndex === idx}
-                    onDragStart={(e: DragEvent) => {
-                      onDragStart(idx)
-                      e.dataTransfer.effectAllowed = 'move'
-                    }}
-                    onDragOver={(e: DragEvent) => e.preventDefault()}
-                    onDrop={(e: DragEvent) => {
-                      e.preventDefault()
-                      onDragDrop(cards, idx)
-                    }}
-                    showCheckbox={showBulkSelect}
-                    selected={selectedIds.includes(card.id)}
-                    onToggleSelect={() => onToggleSelect?.(card.id)}
-                    onCardClick={() => onPanel(card)}
-                    onOpenQr={onOpenQr}
-                    onPanel={onPanel}
-                    onNotice={onNotice}
-                    onEmail={contact?.onEmail}
-                    onCall={contact?.onCall}
-                    onSchedule={contact?.onSchedule}
-                    onTrends={onTrends ? () => onTrends(card) : undefined}
-                    noticeVersion={noticeVersion}
-                    cardNoticeText={serverNotice?.text ?? null}
-                    cardNoticeType={serverNotice ? noticeTypeFromTeamNotice(serverNotice) : null}
-                    canDuplicate={canCreate && !isCorporateGroupMemberCard(card)}
-                    duplicateDisabledReason={
-                      isCorporateGroupMemberCard(card) ? CORPORATE_MEMBER_DUPLICATE_REASON : createDisabledReason
-                    }
-                    onDuplicate={isCorporateGroupMemberCard(card) ? undefined : () => onDuplicate(card)}
-                    isDuplicating={duplicatingCardId === card.id}
-                    isNewlyDuplicated={
-                      isNewCardHighlight(card.createdAt) ||
-                      highlightedDuplicatedId === card.id ||
-                      highlightedActivatedId === card.id
-                    }
-                    highlightLabel={
-                      highlightedActivatedId === card.id
-                        ? 'activated'
-                        : newCardHighlightLabel(card.duplicatedFrom) === 'duplicated' ||
-                            highlightedDuplicatedId === card.id
-                          ? 'duplicated'
-                          : 'new'
-                    }
-                    onActivatedFromDraft={onActivatedFromDraft}
-                  />
-                )
-              })}
-            </div>
+            <SmsQuotaAlerts profileIds={cards.map((card) => card.id)}>
+              <div className="grid grid-cols-1 gap-6 bg-slate-50/20 p-8 md:grid-cols-2 lg:grid-cols-3 dark:bg-black/10">
+                {cards.map((card, idx) => {
+                  const serverNotice = noticeForCard(card.id, teamNotices)
+                  const contact = contactHandlersForCard?.(card)
+                  return (
+                    <VCardTeamCard
+                      key={card.id}
+                      card={card}
+                      mode="corporate"
+                      badgeLabel="Corporate Team Member"
+                      showDragHandle
+                      dragged={draggedIndex === idx}
+                      onDragStart={(e: DragEvent) => {
+                        onDragStart(idx)
+                        e.dataTransfer.effectAllowed = 'move'
+                      }}
+                      onDragOver={(e: DragEvent) => e.preventDefault()}
+                      onDrop={(e: DragEvent) => {
+                        e.preventDefault()
+                        onDragDrop(cards, idx)
+                      }}
+                      showCheckbox={showBulkSelect}
+                      selected={selectedIds.includes(card.id)}
+                      onToggleSelect={() => onToggleSelect?.(card.id)}
+                      onCardClick={() => onPanel(card)}
+                      onOpenQr={onOpenQr}
+                      onPanel={onPanel}
+                      onNotice={onNotice}
+                      onEmail={contact?.onEmail}
+                      onCall={contact?.onCall}
+                      onSchedule={contact?.onSchedule}
+                      onTrends={onTrends ? () => onTrends(card) : undefined}
+                      noticeVersion={noticeVersion}
+                      cardNoticeText={serverNotice?.text ?? null}
+                      cardNoticeType={serverNotice ? noticeTypeFromTeamNotice(serverNotice) : null}
+                      canDuplicate={canCreate && !isCorporateGroupMemberCard(card)}
+                      duplicateDisabledReason={
+                        isCorporateGroupMemberCard(card) ? CORPORATE_MEMBER_DUPLICATE_REASON : createDisabledReason
+                      }
+                      onDuplicate={isCorporateGroupMemberCard(card) ? undefined : () => onDuplicate(card)}
+                      isDuplicating={duplicatingCardId === card.id}
+                      isNewlyDuplicated={
+                        isNewCardHighlight(card.createdAt) ||
+                        highlightedDuplicatedId === card.id ||
+                        highlightedActivatedId === card.id
+                      }
+                      highlightLabel={
+                        highlightedActivatedId === card.id
+                          ? 'activated'
+                          : newCardHighlightLabel(card.duplicatedFrom) === 'duplicated' ||
+                              highlightedDuplicatedId === card.id
+                            ? 'duplicated'
+                            : 'new'
+                      }
+                      onActivatedFromDraft={onActivatedFromDraft}
+                    />
+                  )
+                })}
+              </div>
+            </SmsQuotaAlerts>
           </div>
         )}
 

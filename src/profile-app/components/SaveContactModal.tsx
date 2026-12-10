@@ -1,6 +1,5 @@
 'use client'
 
-import { SmsPhoneConsent, smsConsentRequired } from '@/components/sms/SmsPhoneConsent'
 import { markHomeScreenPromptAfterContact } from '@/lib/pwa/pwaInstallEnv'
 import { notify } from '@/lib/toast/toast'
 import { ProfileModalShell } from '@/profile-app/components/ProfileModalShell'
@@ -40,7 +39,6 @@ export const SaveContactModal = ({
   ownerName,
 }: SaveContactModalProps) => {
   const [formData, setFormData] = useState<SaveContactFormData>(EMPTY_FORM)
-  const [smsAgreed, setSmsAgreed] = useState(false)
   const [showSuccess, setShowSuccess] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
@@ -57,7 +55,6 @@ export const SaveContactModal = ({
       setShowSuccess(false)
       setSubmitError(null)
       setSubmitting(false)
-      setSmsAgreed(false)
     }
   }
 
@@ -141,11 +138,6 @@ export const SaveContactModal = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (smsConsentRequired(formData.phone, smsAgreed)) {
-      const message = 'Check the box to agree to text messages at this mobile number.'
-      setSubmitError(message)
-      return
-    }
     startContactDownload()
   }
 
@@ -238,9 +230,6 @@ export const SaveContactModal = ({
                   {submitError}
                 </p>
               ) : null}
-              <div className="pt-1">
-                <SmsPhoneConsent checked={smsAgreed} onChange={setSmsAgreed} disabled={submitting} />
-              </div>
               <button
                 type="submit"
                 disabled={submitting}

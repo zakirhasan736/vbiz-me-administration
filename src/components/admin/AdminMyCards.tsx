@@ -7,6 +7,7 @@ import { VCardWeeklyEngagement } from '@/components/admin/VCardWeeklyEngagement'
 import { CardLifecycleTabs, type CardLifecycleTab } from '@/components/dashboard/vcard/CardLifecycleTabs'
 import { NoticeModal, type NoticeType } from '@/components/dashboard/vcard/NoticeModal'
 import { VCardDirectoryListSkeleton } from '@/components/dashboard/vcard/VCardDirectoryListSkeleton'
+import { SmsQuotaAlerts } from '@/components/sms/SmsQuotaHighlight'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { StatNumber } from '@/components/ui/StatNumber'
 import { CreateCardLauncher } from '@/components/vcard/create-agent/CreateCardLauncher'
@@ -365,129 +366,131 @@ export default function AdminMyCards() {
         {showListSkeleton ? (
           <VCardDirectoryListSkeleton />
         ) : (
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            <CreateCardLauncher portfolioOwnerAssignment>
-              {(open) => (
-                <button
-                  type="button"
-                  onClick={() => {
-                    handleCreate()
-                    open()
-                  }}
-                  className="group flex min-h-87.5 cursor-pointer flex-col items-center justify-center rounded-[28px] border-2 border-dashed border-slate-200 bg-slate-50 p-6 text-center transition-all hover:border-indigo-500/30 hover:bg-slate-100 dark:border-white/10 dark:bg-[#070a13] dark:hover:bg-white/2"
-                >
-                  <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-slate-200 bg-white text-slate-400 shadow-sm transition-all group-hover:scale-110 group-hover:border-indigo-600 group-hover:bg-indigo-600 group-hover:text-white dark:border-white/10 dark:bg-[#0b0f19]">
-                    <Plus className="h-6 w-6" strokeWidth={2.5} />
-                  </div>
-                  <h3 className="text-[15px] font-bold text-slate-900 dark:text-white">Create New Card</h3>
-                  <p className="mt-1 max-w-50 text-[12px] leading-relaxed font-medium text-slate-500 dark:text-slate-400">
-                    Add a card for yourself or a team member to your admin portfolio.
+          <SmsQuotaAlerts profileIds={visibleCards.map((card) => card.id)}>
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              <CreateCardLauncher portfolioOwnerAssignment>
+                {(open) => (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleCreate()
+                      open()
+                    }}
+                    className="group flex min-h-87.5 cursor-pointer flex-col items-center justify-center rounded-[28px] border-2 border-dashed border-slate-200 bg-slate-50 p-6 text-center transition-all hover:border-indigo-500/30 hover:bg-slate-100 dark:border-white/10 dark:bg-[#070a13] dark:hover:bg-white/2"
+                  >
+                    <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-slate-200 bg-white text-slate-400 shadow-sm transition-all group-hover:scale-110 group-hover:border-indigo-600 group-hover:bg-indigo-600 group-hover:text-white dark:border-white/10 dark:bg-[#0b0f19]">
+                      <Plus className="h-6 w-6" strokeWidth={2.5} />
+                    </div>
+                    <h3 className="text-[15px] font-bold text-slate-900 dark:text-white">Create New Card</h3>
+                    <p className="mt-1 max-w-50 text-[12px] leading-relaxed font-medium text-slate-500 dark:text-slate-400">
+                      Add a card for yourself or a team member to your admin portfolio.
+                    </p>
+                  </button>
+                )}
+              </CreateCardLauncher>
+
+              {myCards.length === 0 ? (
+                <div className="rounded-[28px] border border-dashed border-slate-200 p-12 text-center md:col-span-2 lg:col-span-3 xl:col-span-4 dark:border-white/10">
+                  <p className="mb-4 text-sm font-semibold text-slate-500">
+                    No admin portfolio cards yet. Create a card for yourself or a team member to get started.
                   </p>
-                </button>
-              )}
-            </CreateCardLauncher>
+                  <CreateCardLauncher portfolioOwnerAssignment>
+                    {(open) => (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handleCreate()
+                          open()
+                        }}
+                        className="rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-black text-white uppercase"
+                      >
+                        Create first card
+                      </button>
+                    )}
+                  </CreateCardLauncher>
+                </div>
+              ) : visibleCards.length === 0 ? (
+                <div className="rounded-[28px] border border-dashed border-slate-200 p-12 text-center md:col-span-2 lg:col-span-3 xl:col-span-4 dark:border-white/10">
+                  <p className="text-sm font-semibold text-slate-500">
+                    {lifecycleTab === 'draft'
+                      ? 'No draft cards in your portfolio.'
+                      : 'No active cards yet — check Draft.'}
+                  </p>
+                </div>
+              ) : (
+                visibleCards.map((card) => {
+                  const contactSaves = Number(card.saveCount || 0)
+                  const badge = resolveMyCardsBadge(card)
+                  const serverNotice = card.id ? noticeForCard(card.id, teamNotices) : null
+                  const contact = contactHandlersForCard(card)
 
-            {myCards.length === 0 ? (
-              <div className="rounded-[28px] border border-dashed border-slate-200 p-12 text-center md:col-span-2 lg:col-span-3 xl:col-span-4 dark:border-white/10">
-                <p className="mb-4 text-sm font-semibold text-slate-500">
-                  No admin portfolio cards yet. Create a card for yourself or a team member to get started.
-                </p>
-                <CreateCardLauncher portfolioOwnerAssignment>
-                  {(open) => (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        handleCreate()
-                        open()
+                  return (
+                    <VCardTeamCard
+                      key={card.id}
+                      card={card}
+                      badgeLabel={badge?.label}
+                      badgeTone={badge?.tone}
+                      contactSaves={contactSaves}
+                      showDragHandle={false}
+                      showNotice
+                      onNotice={() => setNoticeCard(card)}
+                      cardNoticeText={serverNotice?.text ?? null}
+                      cardNoticeType={serverNotice ? noticeTypeFromTeamNotice(serverNotice) : null}
+                      noticeVersion={noticeVersion}
+                      onCardClick={() => setPanelCard(card)}
+                      onTrends={() => setTrendsCard(card)}
+                      onEmail={contact.onEmail}
+                      onCall={contact.onCall}
+                      onSchedule={contact.onSchedule}
+                      onEdit={() => {
+                        setAdminEditorReturnPath(ADMIN_MY_CARDS_PATH)
+                        setCurrentEditingCardId(card.id || null)
+                        router.push(buildEditorSectionPath('/vcards/edit', 'home', card.id))
                       }}
-                      className="rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-black text-white uppercase"
-                    >
-                      Create first card
-                    </button>
-                  )}
-                </CreateCardLauncher>
-              </div>
-            ) : visibleCards.length === 0 ? (
-              <div className="rounded-[28px] border border-dashed border-slate-200 p-12 text-center md:col-span-2 lg:col-span-3 xl:col-span-4 dark:border-white/10">
-                <p className="text-sm font-semibold text-slate-500">
-                  {lifecycleTab === 'draft'
-                    ? 'No draft cards in your portfolio.'
-                    : 'No active cards yet — check Draft.'}
-                </p>
-              </div>
-            ) : (
-              visibleCards.map((card) => {
-                const contactSaves = Number(card.saveCount || 0)
-                const badge = resolveMyCardsBadge(card)
-                const serverNotice = card.id ? noticeForCard(card.id, teamNotices) : null
-                const contact = contactHandlersForCard(card)
-
-                return (
-                  <VCardTeamCard
-                    key={card.id}
-                    card={card}
-                    badgeLabel={badge?.label}
-                    badgeTone={badge?.tone}
-                    contactSaves={contactSaves}
-                    showDragHandle={false}
-                    showNotice
-                    onNotice={() => setNoticeCard(card)}
-                    cardNoticeText={serverNotice?.text ?? null}
-                    cardNoticeType={serverNotice ? noticeTypeFromTeamNotice(serverNotice) : null}
-                    noticeVersion={noticeVersion}
-                    onCardClick={() => setPanelCard(card)}
-                    onTrends={() => setTrendsCard(card)}
-                    onEmail={contact.onEmail}
-                    onCall={contact.onCall}
-                    onSchedule={contact.onSchedule}
-                    onEdit={() => {
-                      setAdminEditorReturnPath(ADMIN_MY_CARDS_PATH)
-                      setCurrentEditingCardId(card.id || null)
-                      router.push(buildEditorSectionPath('/vcards/edit', 'home', card.id))
-                    }}
-                    onSettings={() => {
-                      setAdminEditorReturnPath(ADMIN_MY_CARDS_PATH)
-                      setCurrentEditingCardId(card.id || null)
-                      router.push(buildEditorSettingsPath('/vcards/edit', 'info', card.id))
-                    }}
-                    onView={() => window.open(getVCardPublicUrl(card.slug || 'profile'), '_blank')}
-                    onPanel={() => setPanelCard(card)}
-                    onQr={() =>
-                      openQrModal(
-                        getVCardPublicUrl(card.slug || 'profile'),
-                        String((card.personal as { fullName?: string })?.fullName || ''),
-                        adminCardAvatarUrl(card)
-                      )
-                    }
-                    onDuplicate={() => void handleDuplicate(card)}
-                    duplicateDisabled={isCorporateTeamMemberCard(card)}
-                    duplicateTitle={isCorporateTeamMemberCard(card) ? CORPORATE_MEMBER_DUPLICATE_REASON : undefined}
-                    isDuplicating={duplicatingCardId === card.id}
-                    isNewlyDuplicated={
-                      isNewCardHighlight(typeof card.createdAt === 'string' ? card.createdAt : undefined) ||
-                      highlightedDuplicatedId === card.id ||
-                      highlightedActivatedId === card.id
-                    }
-                    highlightLabel={
-                      highlightedActivatedId === card.id
-                        ? 'activated'
-                        : newCardHighlightLabel(
-                              typeof card.duplicatedFrom === 'string' ? card.duplicatedFrom : undefined
-                            ) === 'duplicated' || highlightedDuplicatedId === card.id
-                          ? 'duplicated'
-                          : 'new'
-                    }
-                    onActivatedFromDraft={handleActivatedFromDraft}
-                    onDeleted={async (id) => {
-                      if (panelCard?.id === id) setPanelCard(null)
-                      if (trendsCard?.id === id) setTrendsCard(null)
-                      notify.info('Card deleted successfully.')
-                    }}
-                  />
-                )
-              })
-            )}
-          </div>
+                      onSettings={() => {
+                        setAdminEditorReturnPath(ADMIN_MY_CARDS_PATH)
+                        setCurrentEditingCardId(card.id || null)
+                        router.push(buildEditorSettingsPath('/vcards/edit', 'info', card.id))
+                      }}
+                      onView={() => window.open(getVCardPublicUrl(card.slug || 'profile'), '_blank')}
+                      onPanel={() => setPanelCard(card)}
+                      onQr={() =>
+                        openQrModal(
+                          getVCardPublicUrl(card.slug || 'profile'),
+                          String((card.personal as { fullName?: string })?.fullName || ''),
+                          adminCardAvatarUrl(card)
+                        )
+                      }
+                      onDuplicate={() => void handleDuplicate(card)}
+                      duplicateDisabled={isCorporateTeamMemberCard(card)}
+                      duplicateTitle={isCorporateTeamMemberCard(card) ? CORPORATE_MEMBER_DUPLICATE_REASON : undefined}
+                      isDuplicating={duplicatingCardId === card.id}
+                      isNewlyDuplicated={
+                        isNewCardHighlight(typeof card.createdAt === 'string' ? card.createdAt : undefined) ||
+                        highlightedDuplicatedId === card.id ||
+                        highlightedActivatedId === card.id
+                      }
+                      highlightLabel={
+                        highlightedActivatedId === card.id
+                          ? 'activated'
+                          : newCardHighlightLabel(
+                                typeof card.duplicatedFrom === 'string' ? card.duplicatedFrom : undefined
+                              ) === 'duplicated' || highlightedDuplicatedId === card.id
+                            ? 'duplicated'
+                            : 'new'
+                      }
+                      onActivatedFromDraft={handleActivatedFromDraft}
+                      onDeleted={async (id) => {
+                        if (panelCard?.id === id) setPanelCard(null)
+                        if (trendsCard?.id === id) setTrendsCard(null)
+                        notify.info('Card deleted successfully.')
+                      }}
+                    />
+                  )
+                })
+              )}
+            </div>
+          </SmsQuotaAlerts>
         )}
       </div>
 

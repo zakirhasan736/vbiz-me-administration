@@ -2,6 +2,7 @@
 
 import { EditorNavEmptyPanel } from '@/components/EditorNavEmptyPanel'
 import { EditorNavInfoPanel } from '@/components/EditorNavInfoPanel'
+import { SmsQuotaBanner } from '@/components/sms/SmsQuotaHighlight'
 import { TakeTourTrigger } from '@/components/tour/TakeTourBanner'
 import { AboutMeEditorPanel } from '@/components/vcard/AboutMeEditorPanel'
 import { AddTabsModal } from '@/components/vcard/AddTabsModal'
@@ -839,6 +840,7 @@ export default function VCardEdit({ basePath, segments, cardId }: VCardEditProps
             </button>
           </div>
         ) : null}
+        {!isCreateMode && activeCardId ? <SmsQuotaBanner profileId={activeCardId} /> : null}
         {isDirectoryEditor ? (
           <div className="animate-in slide-in-from-top-4 flex w-full flex-col justify-between gap-4 rounded-3xl border border-amber-500/25 bg-amber-500/10 p-5 px-6 text-amber-800 duration-300 sm:flex-row sm:items-center dark:text-amber-200/95">
             <div className="flex items-center gap-3">

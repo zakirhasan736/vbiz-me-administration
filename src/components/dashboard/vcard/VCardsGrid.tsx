@@ -1,3 +1,4 @@
+import { SmsQuotaAlerts } from '@/components/sms/SmsQuotaHighlight'
 import { noticeForCard, noticeTypeFromTeamNotice } from '@/lib/cardNotice'
 import type { TeamNotice } from '@/redux/features/profiles/profiles.api'
 import type { VCardRecord } from '@/types/vcard'
@@ -65,12 +66,14 @@ export function VCardsGrid({
   })
 
   return (
-    <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-      {canCreate ? <CreateVCardCard canCreate /> : null}
-      {cardNodes}
-      {!canCreate && showLimitPlaceholder ? (
-        <CreateVCardCard canCreate={false} limitReachedMessage={limitReachedMessage} />
-      ) : null}
-    </div>
+    <SmsQuotaAlerts profileIds={cards.map((card) => card.id)}>
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        {canCreate ? <CreateVCardCard canCreate /> : null}
+        {cardNodes}
+        {!canCreate && showLimitPlaceholder ? (
+          <CreateVCardCard canCreate={false} limitReachedMessage={limitReachedMessage} />
+        ) : null}
+      </div>
+    </SmsQuotaAlerts>
   )
 }
