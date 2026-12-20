@@ -15,8 +15,12 @@ import {
   type NotificationAudience,
   type NotificationCategory,
   type NotificationTopic,
+  clearDashboardPushPromptSession,
+  DASHBOARD_PUSH_PROMPT_EVENT,
+  saveNotificationPrefs,
 } from '@/lib/notifications'
 import { readNotificationPermission } from '@/lib/push/iosPushGuidance'
+import { pausePushForWorker, getReadyRegistration } from '@/profile-app/lib/pushNotifications'
 import { useAuth } from '@/providers/AuthProvider'
 import { clearActiveAnnouncementBannerCache } from '@/redux/features/adminAnnouncements/adminAnnouncements.api'
 import { useGetProfilesQuery } from '@/redux/features/profiles/profiles.api'
@@ -284,17 +288,44 @@ export function NotificationCenter({ audience, topic, title = 'Your Alerts', cla
             {perm !== 'granted' && perm !== 'unsupported' && (
               <button
                 type="button"
-                onClick={async () => {
-                  await ensureNotificationPermission()
-                  window.dispatchEvent(new Event(NOTIFICATIONS_EVENT))
+                onClick={() => {
+                  clearDashboardPushPromptSession()
+                  window.dispatchEvent(new Event(DASHBOARD_PUSH_PROMPT_EVENT))
+                  void ensureNotificationPermission()
                 }}
                 className="mb-3 w-full rounded-xl border border-amber-200/70 bg-amber-50 px-3 py-2.5 text-left dark:border-amber-500/20 dark:bg-amber-500/10"
               >
                 <p className="text-[11px] font-black tracking-wider text-amber-700 uppercase dark:text-amber-300">
-                  Enable browser alerts
+                  Allow notifications
                 </p>
                 <p className="mt-0.5 text-[10px] font-semibold text-amber-600/90 dark:text-amber-200/80">
-                  Get notified about new saves, replies, and support even when this page is in the background.
+                  Get owner alerts (viewer return, contact saved, 1-on-1, notes) even when this tab is closed. Shows on the lock screen.
+                </p>
+              </button>
+            )}
+
+            {perm === 'granted' && (
+              <button
+                type="button"
+                onClick={async () => {
+                  saveNotificationPrefs({ browserPush: false })
+                  await pausePushForWorker()
+                  try {
+                    const registration = await getReadyRegistration()
+                    const sub = await registration?.pushManager.getSubscription()
+                    await sub?.unsubscribe()
+                  } catch {
+                    /* best effort */
+                  }
+                  window.dispatchEvent(new Event(NOTIFICATIONS_EVENT))
+                }}
+                className="mb-3 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-left dark:border-white/10 dark:bg-white/5"
+              >
+                <p className="text-[11px] font-black tracking-wider text-slate-700 uppercase dark:text-slate-200">
+                  Unsubscribe push
+                </p>
+                <p className="mt-0.5 text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                  Stop owner push alerts on this device. You can Allow again anytime.
                 </p>
               </button>
             )}
