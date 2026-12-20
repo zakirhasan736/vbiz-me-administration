@@ -299,7 +299,8 @@ export function NotificationCenter({ audience, topic, title = 'Your Alerts', cla
                   Allow notifications
                 </p>
                 <p className="mt-0.5 text-[10px] font-semibold text-amber-600/90 dark:text-amber-200/80">
-                  Get owner alerts (viewer return, contact saved, 1-on-1, notes) even when this tab is closed. Shows on the lock screen.
+                  Get owner alerts (viewer return, contact saved, 1-on-1, notes) even when this tab is closed. Shows on
+                  the lock screen.
                 </p>
               </button>
             )}
