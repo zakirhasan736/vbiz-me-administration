@@ -19,7 +19,7 @@ import {
   type NotificationCategory,
   type NotificationTopic,
 } from '@/lib/notifications'
-import { readNotificationPermission } from '@/lib/push/iosPushGuidance'
+import { readNotificationPermission, shouldShowIosHomeScreenPushGuide } from '@/lib/push/iosPushGuidance'
 import { getReadyRegistration, pausePushForWorker } from '@/profile-app/lib/pushNotifications'
 import { useAuth } from '@/providers/AuthProvider'
 import { clearActiveAnnouncementBannerCache } from '@/redux/features/adminAnnouncements/adminAnnouncements.api'
@@ -285,25 +285,26 @@ export function NotificationCenter({ audience, topic, title = 'Your Alerts', cla
               </button>
             </div>
 
-            {perm !== 'granted' && perm !== 'unsupported' && (
+            {(perm !== 'granted' && perm !== 'unsupported') || shouldShowIosHomeScreenPushGuide() ? (
               <button
                 type="button"
                 onClick={() => {
                   clearDashboardPushPromptSession()
                   window.dispatchEvent(new Event(DASHBOARD_PUSH_PROMPT_EVENT))
-                  void ensureNotificationPermission()
+                  if (!shouldShowIosHomeScreenPushGuide()) void ensureNotificationPermission()
                 }}
                 className="mb-3 w-full rounded-xl border border-amber-200/70 bg-amber-50 px-3 py-2.5 text-left dark:border-amber-500/20 dark:bg-amber-500/10"
               >
                 <p className="text-[11px] font-black tracking-wider text-amber-700 uppercase dark:text-amber-300">
-                  Allow notifications
+                  {shouldShowIosHomeScreenPushGuide() ? 'Enable on iPhone' : 'Allow notifications'}
                 </p>
                 <p className="mt-0.5 text-[10px] font-semibold text-amber-600/90 dark:text-amber-200/80">
-                  Get owner alerts (viewer return, contact saved, 1-on-1, notes) even when this tab is closed. Shows on
-                  the lock screen.
+                  {shouldShowIosHomeScreenPushGuide()
+                    ? 'Add to Home Screen, open from the icon, then Allow. Owner alerts then appear on the lock screen.'
+                    : 'Get owner alerts (viewer return, contact saved, 1-on-1, notes) even when this tab is closed. Shows on the lock screen.'}
                 </p>
               </button>
-            )}
+            ) : null}
 
             {perm === 'granted' && (
               <button
