@@ -475,7 +475,7 @@ export async function registerServiceWorker() {
         scope: '/',
         updateViaCache: 'none',
       }),
-      4000,
+      8000,
       null
     )
     if (!registration) return null
@@ -496,7 +496,7 @@ export async function getReadyRegistration() {
   const registration = await registerServiceWorker()
   if (!registration) return null
 
-  const ready = await withTimeout<ServiceWorkerRegistration | null>(navigator.serviceWorker.ready, 4000, null)
+  const ready = await withTimeout<ServiceWorkerRegistration | null>(navigator.serviceWorker.ready, 8000, null)
   if (!ready) return registration.active ? registration : null
 
   // Ensure an active worker controls the page before PushManager.subscribe.
@@ -517,7 +517,7 @@ export async function getReadyRegistration() {
     })
   }
 
-  const again = await withTimeout<ServiceWorkerRegistration | null>(navigator.serviceWorker.ready, 2000, ready)
+  const again = await withTimeout<ServiceWorkerRegistration | null>(navigator.serviceWorker.ready, 4000, ready)
   if (!again?.active) return null
 
   return again
