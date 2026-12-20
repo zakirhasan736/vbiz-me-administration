@@ -659,7 +659,7 @@ self.addEventListener('push', (event) => {
         data: richPayload,
         tag,
         // Owner / back-office alerts stay on the lock screen until dismissed.
-        requireInteraction: ownerAlert,
+        requireInteraction: true, // always force lock-screen visibility for every push type
         silent: false,
         timestamp: now,
         ...(icon ? { icon, badge: icon } : {}),
@@ -673,7 +673,7 @@ self.addEventListener('push', (event) => {
           ...(icon ? { image: icon } : {}),
           renotify: true,
           // Android: buzz like a message alert (stronger for owner / meeting alerts).
-          vibrate: ownerAlert ? [200, 100, 200, 100, 300] : [200, 100, 200],
+          vibrate: [200, 100, 200, 100, 300], // strong buzz for all types
           actions: [
             { action: 'open', title: payload.type === 'meeting_alert' ? 'Open meeting' : 'Open card' },
             { action: 'dismiss', title: 'Dismiss' },
@@ -688,7 +688,7 @@ self.addEventListener('push', (event) => {
             data: richPayload,
             tag,
             timestamp: now,
-            requireInteraction: ownerAlert,
+            requireInteraction: true, // always force lock-screen visibility for every push type
             silent: false,
           })
         }
