@@ -3,24 +3,24 @@
 import { ModalPortal } from '@/components/ModalPortal'
 import { useAppDispatch } from '@/hooks/redux'
 import {
-  NOTIFICATIONS_EVENT,
+  clearDashboardPushPromptSession,
+  DASHBOARD_PUSH_PROMPT_EVENT,
   deleteNotification,
   dismissAnnouncementEverywhere,
   ensureNotificationPermission,
   listNotifications,
   markAllNotificationsRead,
   markNotificationRead,
+  NOTIFICATIONS_EVENT,
+  saveNotificationPrefs,
   syncAppBadge,
   type AppNotification,
   type NotificationAudience,
   type NotificationCategory,
   type NotificationTopic,
-  clearDashboardPushPromptSession,
-  DASHBOARD_PUSH_PROMPT_EVENT,
-  saveNotificationPrefs,
 } from '@/lib/notifications'
 import { readNotificationPermission } from '@/lib/push/iosPushGuidance'
-import { pausePushForWorker, getReadyRegistration } from '@/profile-app/lib/pushNotifications'
+import { getReadyRegistration, pausePushForWorker } from '@/profile-app/lib/pushNotifications'
 import { useAuth } from '@/providers/AuthProvider'
 import { clearActiveAnnouncementBannerCache } from '@/redux/features/adminAnnouncements/adminAnnouncements.api'
 import { useGetProfilesQuery } from '@/redux/features/profiles/profiles.api'
