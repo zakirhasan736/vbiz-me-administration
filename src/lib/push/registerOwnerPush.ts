@@ -153,19 +153,23 @@ async function postOwnerSubscribe(
   }
 
   // Prefer same-origin proxy (reliable after first Allow with tab closed later).
-  try {
-    const proxied = await fetch('/api/owner-push/subscribe', {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify(body),
-    })
-    if (proxied.ok) return true
-  } catch {
-    /* fall through to direct API */
+  // Retry once — mobile networks often drop the first request after the permission dialog.
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const proxied = await fetch('/api/owner-push/subscribe', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(body),
+      })
+      if (proxied.ok) return true
+    } catch {
+      /* fall through / retry */
+    }
+    if (attempt === 0) await new Promise((r) => setTimeout(r, 500))
   }
 
   const apiRoot = baseUrl.replace(/\/$/, '')
@@ -230,10 +234,19 @@ export async function registerOwnerPushForProfiles(profileIds: string[]): Promis
       subscription = null
     }
     if (!subscription) {
-      subscription = await registration.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: vapidKeyToArrayBuffer(keyBytes),
-      })
+      // Android Chrome can fail the first subscribe while the worker is still activating.
+      // Retry once after a short pause before giving up.
+      const subscribeOnce = () =>
+        registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: vapidKeyToArrayBuffer(keyBytes),
+        })
+      try {
+        subscription = await subscribeOnce()
+      } catch {
+        await new Promise((r) => setTimeout(r, 600))
+        subscription = await subscribeOnce()
+      }
     }
     // Card follows on the replaced endpoint move to the new one; the worker can now heal
     // this device itself if the browser renews the endpoint later.
