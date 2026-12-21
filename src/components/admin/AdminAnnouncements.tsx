@@ -1,6 +1,7 @@
 'use client'
 
 import { ConfirmModal } from '@/components/ConfirmModal'
+import { LiveCountdown } from '@/components/LiveCountdown'
 import {
   AnnouncementsLiveStatusSkeleton,
   AnnouncementsPreviewSkeleton,
@@ -26,6 +27,7 @@ import { announcementMediaKindFromFile, type AnnouncementMediaKind } from '@/lib
 import { meetLinkLabel } from '@/lib/scheduleMeetingNotifications'
 import { submitScheduleMeeting } from '@/lib/submitScheduleMeeting'
 import { notify } from '@/lib/toast/toast'
+import { viewerTimeZone } from '@/lib/wishSendTime'
 import {
   useClearLiveAnnouncementMutation,
   useCreateAnnouncementMutation,
@@ -657,6 +659,14 @@ export default function AdminAnnouncements() {
               <p className="text-[10px] leading-relaxed text-slate-400">
                 Leave empty to publish now. A future time appears under Upcoming announcements.
               </p>
+              {startsAtLocal ? (
+                <>
+                  <p className="text-[10px] font-semibold text-slate-500">
+                    Time is in your timezone ({viewerTimeZone()}).
+                  </p>
+                  <LiveCountdown at={new Date(startsAtLocal).getTime()} label="Publishes in" />
+                </>
+              ) : null}
             </div>
 
             <div className="flex flex-col gap-1">
@@ -754,6 +764,7 @@ export default function AdminAnnouncements() {
                       <p className="text-[10px] font-black tracking-wider text-sky-600 uppercase">
                         {n.startsAt ? new Date(n.startsAt).toLocaleString() : 'Scheduled'}
                       </p>
+                      <LiveCountdown at={n.startsAt} label="Publishes in" compact className="mt-1" />
                       <p className="mt-1 line-clamp-2 text-xs font-semibold text-slate-700 dark:text-slate-200">
                         {n.body}
                       </p>

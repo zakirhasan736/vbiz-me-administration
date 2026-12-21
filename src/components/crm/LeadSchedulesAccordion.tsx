@@ -1,5 +1,6 @@
 'use client'
 
+import { LiveCountdown } from '@/components/LiveCountdown'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { type LeadScheduleRow, useGetCrmLeadSchedulesQuery } from '@/redux/features/crm/crm.api'
 import { cn } from '@/utils/cn'
@@ -94,6 +95,9 @@ export function LeadSchedulesAccordion({
                     {item.date} · {item.time}
                     {item.startsAt ? ` · ${formatWhen(item.startsAt)}` : ''}
                   </p>
+                  {item.status === 'Scheduled' ? (
+                    <LiveCountdown at={item.startsAt} label="Starts in" compact className="mt-1" />
+                  ) : null}
                   {item.notes?.trim() ? (
                     <p className="mt-1 line-clamp-2 text-[11px] font-medium text-slate-600 dark:text-slate-300">
                       {item.notes}
