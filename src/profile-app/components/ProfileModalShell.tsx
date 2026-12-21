@@ -6,7 +6,7 @@ import { useProfileDisplay } from '@/profile-app/lib/profileDisplayContext'
 import { PUBLIC_MODAL_BACKDROP, PUBLIC_MODAL_PANEL } from '@/profile-app/lib/publicModalLayout'
 import { V1BottomSheet } from '@/profile-app/v1/components/V1BottomSheet'
 import { AnimatePresence, motion } from 'motion/react'
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, type CSSProperties, type ReactNode } from 'react'
 
 type ProfileModalShellProps = {
   isOpen: boolean
@@ -17,6 +17,8 @@ type ProfileModalShellProps = {
   /** Backdrop container classes for v2/v3 responsive modal. */
   backdropClassName?: string
   backdropId?: string
+  /** Inline CSS variables for this popup (e.g. My Info popup colors from Card Settings). */
+  panelStyle?: CSSProperties
 }
 
 /**
@@ -30,6 +32,7 @@ export function ProfileModalShell({
   panelClassName,
   backdropClassName,
   backdropId,
+  panelStyle,
 }: ProfileModalShellProps) {
   const { design } = useProfileDisplay()
   const themeMode = useDocumentThemeMode('dark')
@@ -50,7 +53,9 @@ export function ProfileModalShell({
   if (isV1) {
     return (
       <V1BottomSheet isOpen={isOpen} onClose={onClose} themeClass={themeClass}>
-        <div className={`vbiz-modal-panel ${panel}`}>{children}</div>
+        <div className={`vbiz-modal-panel ${panel}`} style={panelStyle}>
+          {children}
+        </div>
       </V1BottomSheet>
     )
   }
@@ -67,6 +72,7 @@ export function ProfileModalShell({
             transition={{ type: 'spring', damping: 30, stiffness: 350 }}
             onClick={(e) => e.stopPropagation()}
             className={`vbiz-modal-panel relative z-10 w-full ${panel}`}
+            style={panelStyle}
           >
             {children}
           </motion.div>

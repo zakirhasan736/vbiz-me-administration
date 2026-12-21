@@ -1,5 +1,7 @@
 'use client'
 
+import { MY_INFO_POPUP_FIELD, MY_INFO_POPUP_ROWS_FIELD, myInfoPopupStyle } from '@/lib/vcardDisplaySettings'
+import { useDocumentThemeMode } from '@/profile-app/components/CardThemeStyles'
 import { ProfileModalShell } from '@/profile-app/components/ProfileModalShell'
 import { useProfileDisplay } from '@/profile-app/lib/profileDisplayContext'
 import { buildFullContactItems, resolveGlobalProfession } from '@/profile-app/lib/profileHomeData'
@@ -15,6 +17,12 @@ type InfoModalProps = {
 /** Shared "My Info" contact popup — theme tokens for title, pin, description, icons. */
 export function InfoModal({ isOpen, onClose }: InfoModalProps) {
   const { personal, isVisible, field, extraFields } = useProfileDisplay()
+  const themeMode = useDocumentThemeMode('dark')
+  // Owner's My Info popup colors (Card Settings → My Info), per light/dark mode.
+  const popupStyle = useMemo(
+    () => myInfoPopupStyle(field(MY_INFO_POPUP_FIELD), field(MY_INFO_POPUP_ROWS_FIELD), themeMode),
+    [field, themeMode]
+  )
 
   const items = useMemo(
     () => buildFullContactItems(personal, isVisible, field, extraFields),
@@ -26,7 +34,12 @@ export function InfoModal({ isOpen, onClose }: InfoModalProps) {
     resolveGlobalProfession(personal, isVisible) || (isVisible('MyInfo Company') && personal.company?.trim()) || ''
 
   return (
-    <ProfileModalShell isOpen={isOpen} onClose={onClose} panelClassName="max-w-[400px] sm:max-w-[400px]">
+    <ProfileModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      panelClassName="max-w-[400px] sm:max-w-[400px]"
+      panelStyle={popupStyle}
+    >
       <div className="vbiz-modal-header vbiz-my-info-header flex items-center justify-between border-b p-6 pb-4">
         <div className="flex items-center gap-2">
           <div className="vbiz-modal-icon-chip rounded-xl p-2">

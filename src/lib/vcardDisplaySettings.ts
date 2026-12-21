@@ -1060,3 +1060,38 @@ export function displayGeneralRootStyle(
 export function isPagesHeaderVisible(settings: VCardDisplaySettings): boolean {
   return getFieldConfig(settings, 'Pages Header').visible !== false
 }
+
+/**
+ * Card Settings → My Info → "My Info popup colors" (mobile public card popup).
+ * Stored like every other field, per light/dark mode:
+ * - MY_INFO_POPUP_FIELD: backgroundColor = popup background, iconColor = labels + icons + name,
+ *   textColor = label data (the values).
+ * - MY_INFO_POPUP_ROWS_FIELD: backgroundColor = each info row.
+ * Nothing saved → the popup keeps the card's global theme colors.
+ */
+export const MY_INFO_POPUP_FIELD = 'MyInfo Popup Colors' as const
+export const MY_INFO_POPUP_ROWS_FIELD = 'MyInfo Popup Rows' as const
+
+function modeColors(config: DisplayFieldConfig | undefined, mode: ThemeMode) {
+  if (!config) return undefined
+  return mode === 'dark' ? config.dark : config.light
+}
+
+export function myInfoPopupStyle(
+  popup: DisplayFieldConfig | undefined,
+  rows: DisplayFieldConfig | undefined,
+  mode: ThemeMode
+): CSSProperties {
+  const colors = modeColors(popup, mode)
+  const rowColors = modeColors(rows, mode)
+  const style: CSSPropertiesWithVariables = {}
+  const bg = storedCssColor(colors?.backgroundColor)
+  const label = storedCssColor(colors?.iconColor)
+  const value = storedCssColor(colors?.textColor)
+  const row = storedCssColor(rowColors?.backgroundColor)
+  if (bg) style['--vbiz-modal-bg'] = bg
+  if (label) style['--vbiz-my-info-label'] = label
+  if (value) style['--vbiz-my-info-value'] = value
+  if (row) style['--vbiz-my-info-row'] = row
+  return style
+}

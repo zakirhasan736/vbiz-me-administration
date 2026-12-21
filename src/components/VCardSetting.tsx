@@ -83,6 +83,8 @@ import {
   isSecondaryBgDisplayField,
   MY_INFO_ACTION_FIELDS,
   MY_INFO_FIELDS,
+  MY_INFO_POPUP_FIELD,
+  MY_INFO_POPUP_ROWS_FIELD,
   NAV_BAR_FIELDS,
   patchDisplayField,
   setCategoryEnableAll,
@@ -977,6 +979,106 @@ function CardIntegrationsPanel() {
       <SettingSection title="AI Assistance">
         <CardAiAssistancePanel />
       </SettingSection>
+    </div>
+  )
+}
+
+type PopupMode = 'light' | 'dark'
+
+/**
+ * Card Settings → My Info → popup colors for the public card's My Info popup (mobile view).
+ * Popup background, labels (+ icons and name), label data, and info row background, each for
+ * light and dark mode. Saved on two display fields so they sync like every other card color.
+ */
+const MyInfoPopupColorsCard: React.FC<{
+  popup: DisplayFieldConfig
+  rows: DisplayFieldConfig
+  onPatchPopup: (patch: Partial<DisplayFieldConfig>) => void
+  onPatchRows: (patch: Partial<DisplayFieldConfig>) => void
+  themeDefaults: {
+    light: { text: string; bg: string; icon: string }
+    dark: { text: string; bg: string; icon: string }
+  }
+}> = ({ popup, rows, onPatchPopup, onPatchRows, themeDefaults }) => {
+  const popupRef = useRef(popup)
+  const rowsRef = useRef(rows)
+  useEffect(() => {
+    popupRef.current = popup
+    rowsRef.current = rows
+  }, [popup, rows])
+
+  // Set one channel only (no auto "readable text" fill: each color here is chosen on its own).
+  const setPopup = (mode: PopupMode, channel: keyof DisplayFieldModeColors, color: string) => {
+    const current = popupRef.current
+    const next = { [mode]: { ...(current[mode] || {}), [channel]: color } } as Partial<DisplayFieldConfig>
+    popupRef.current = { ...current, ...next }
+    onPatchPopup(next)
+  }
+  const setRow = (mode: PopupMode, color: string) => {
+    const current = rowsRef.current
+    const next = { [mode]: { ...(current[mode] || {}), backgroundColor: color } } as Partial<DisplayFieldConfig>
+    rowsRef.current = { ...current, ...next }
+    onPatchRows(next)
+  }
+  const hasOverrides = fieldHasColorOverrides(popup) || fieldHasColorOverrides(rows)
+  const fallbackBg = (mode: PopupMode) => (mode === 'dark' ? '#0b1018' : '#ffffff')
+
+  return (
+    <div className="relative flex min-w-0 flex-col rounded-[1.25rem] border border-black/5 bg-white p-5 shadow-sm md:col-span-2 dark:border-white/5 dark:bg-[#0b0f19]">
+      <h3 className="text-[.9375rem] font-bold text-slate-900 dark:text-white">My Info popup colors</h3>
+      <p className="mt-0.5 text-[.75rem] font-medium text-slate-500 dark:text-slate-400">
+        Colors of the My Info popup on the public card (mobile view). Leave as is to follow the card&apos;s global
+        colors.
+      </p>
+      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        {(['light', 'dark'] as const).map((mode) => (
+          <div key={mode} className="flex flex-col gap-2" data-testid={`my-info-popup-${mode}`}>
+            <p className="text-[.6875rem] font-bold tracking-wide text-slate-500 uppercase dark:text-slate-400">
+              {mode === 'light' ? 'Light theme' : 'Dark theme'}
+            </p>
+            <ColorPicker
+              label="Popup background"
+              value={popup[mode]?.backgroundColor || fallbackBg(mode)}
+              onChange={(color) => setPopup(mode, 'backgroundColor', color)}
+            />
+            <ColorPicker
+              label="Row background"
+              value={rows[mode]?.backgroundColor || fallbackBg(mode)}
+              onChange={(color) => setRow(mode, color)}
+            />
+            <ColorPicker
+              label="Label (titles, icons, name)"
+              value={popup[mode]?.iconColor || themeDefaults[mode].icon}
+              onChange={(color) => setPopup(mode, 'iconColor', color)}
+            />
+            <ColorPicker
+              label="Label data (values)"
+              value={popup[mode]?.textColor || themeDefaults[mode].text}
+              onChange={(color) => setPopup(mode, 'textColor', color)}
+            />
+          </div>
+        ))}
+      </div>
+      {hasOverrides ? (
+        <button
+          type="button"
+          onClick={() => {
+            const clear = {
+              textColor: undefined,
+              backgroundColor: undefined,
+              iconColor: undefined,
+              light: undefined,
+              dark: undefined,
+            }
+            onPatchPopup(clear)
+            onPatchRows(clear)
+          }}
+          className="mt-4 inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 px-3 py-3 text-[.75rem] font-semibold text-slate-600 transition-colors hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5"
+        >
+          <RotateCcw className="h-3.5 w-3.5" />
+          Reset to global colors
+        </button>
+      ) : null}
     </div>
   )
 }
@@ -2110,7 +2212,18 @@ export function TabSetting({ basePath, settingsTab = 'general', cardId }: TabSet
   const renderContent = () => {
     switch (activeTab) {
       case 'info':
-        return renderFieldCards(MY_INFO_FIELDS, { showTextCol: true, showBgCol: true })
+        return (
+          <>
+            <MyInfoPopupColorsCard
+              popup={display.fields[MY_INFO_POPUP_FIELD] ?? { visible: true }}
+              rows={display.fields[MY_INFO_POPUP_ROWS_FIELD] ?? { visible: true }}
+              onPatchPopup={(patch) => patchField(MY_INFO_POPUP_FIELD, patch)}
+              onPatchRows={(patch) => patchField(MY_INFO_POPUP_ROWS_FIELD, patch)}
+              themeDefaults={themeDefaults}
+            />
+            {renderFieldCards(MY_INFO_FIELDS, { showTextCol: true, showBgCol: true })}
+          </>
+        )
       case 'social':
         return renderFieldCards(SOCIAL_LINK_FIELDS, { showTextCol: true, showBgCol: true })
       case 'icons':
