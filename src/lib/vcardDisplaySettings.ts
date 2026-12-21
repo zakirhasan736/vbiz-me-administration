@@ -1095,3 +1095,48 @@ export function myInfoPopupStyle(
   if (row) style['--vbiz-my-info-row'] = row
   return style
 }
+
+/**
+ * Card Settings → Notes Popup: colors of the public card's Notepad / Guestbook popup, per light and
+ * dark mode. Stored on five display fields (three color channels each), like every other card
+ * color. Nothing saved keeps the notepad's built-in paper look.
+ */
+export const NOTES_POPUP_FIELDS = {
+  /** backgroundColor = paper, iconColor = titles + icons, textColor = description + notes text */
+  popup: 'Notes Popup Colors',
+  /** backgroundColor = header strip */
+  header: 'Notes Popup Header',
+  /** textColor = field labels */
+  labels: 'Notes Popup Labels',
+  /** backgroundColor = input fill, textColor = input text, iconColor = input border */
+  inputs: 'Notes Popup Inputs',
+  /** backgroundColor = Save button, textColor = Save button text */
+  button: 'Notes Popup Button',
+} as const
+
+export function notesPopupStyle(
+  field: (key: string) => DisplayFieldConfig | undefined,
+  mode: ThemeMode
+): CSSProperties {
+  const style: CSSPropertiesWithVariables = {}
+  const set = (cssVar: `--${string}`, value?: string) => {
+    const color = storedCssColor(value)
+    if (color) style[cssVar] = color
+  }
+  const popup = modeColors(field(NOTES_POPUP_FIELDS.popup), mode)
+  const header = modeColors(field(NOTES_POPUP_FIELDS.header), mode)
+  const labels = modeColors(field(NOTES_POPUP_FIELDS.labels), mode)
+  const inputs = modeColors(field(NOTES_POPUP_FIELDS.inputs), mode)
+  const button = modeColors(field(NOTES_POPUP_FIELDS.button), mode)
+  set('--np-bg', popup?.backgroundColor)
+  set('--np-title', popup?.iconColor)
+  set('--np-desc', popup?.textColor)
+  set('--np-header-bg', header?.backgroundColor)
+  set('--np-label', labels?.textColor)
+  set('--np-input-bg', inputs?.backgroundColor)
+  set('--np-input-fg', inputs?.textColor)
+  set('--np-input-border', inputs?.iconColor)
+  set('--np-btn-bg', button?.backgroundColor)
+  set('--np-btn-fg', button?.textColor)
+  return style
+}

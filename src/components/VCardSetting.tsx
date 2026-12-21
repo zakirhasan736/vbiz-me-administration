@@ -86,6 +86,7 @@ import {
   MY_INFO_POPUP_FIELD,
   MY_INFO_POPUP_ROWS_FIELD,
   NAV_BAR_FIELDS,
+  NOTES_POPUP_FIELDS,
   patchDisplayField,
   setCategoryEnableAll,
   setCategoryResetColors,
@@ -126,6 +127,7 @@ import {
   Search,
   Settings2,
   Sparkles,
+  StickyNote,
   Upload,
   X,
   Zap,
@@ -148,6 +150,7 @@ const settingTabs = [
   { id: 'reviews-style', label: 'Reviews', icon: MessageSquareQuote },
   { id: 'faq-style', label: 'FAQ', icon: CircleHelp },
   { id: 'my-info-buttons', label: 'My Info Buttons', icon: Phone },
+  { id: 'notes-popup', label: 'Notes Popup', icon: StickyNote },
   { id: 'seo', label: 'SEO', icon: Search },
   { id: 'history', label: 'History', icon: History },
 ]
@@ -161,6 +164,7 @@ const TABS_WITHOUT_ENABLE_ALL = new Set([
   'about-style',
   'reviews-style',
   'faq-style',
+  'notes-popup',
   'seo',
   'integration',
   'ai-assistance',
@@ -1082,6 +1086,131 @@ const MyInfoPopupColorsCard: React.FC<{
     </div>
   )
 }
+
+type PopupColorPicker = {
+  /** Display field the color is stored on. */
+  field: string
+  channel: keyof DisplayFieldModeColors
+  label: string
+  /** Shown while nothing is saved (the popup's built-in look). */
+  fallback: { light: string; dark: string }
+}
+
+/**
+ * Light + dark color pickers for one public-card popup, each saved on a display field channel so
+ * it syncs and resets like every other card color. Used by Card Settings → Notes Popup.
+ */
+const PopupColorSettingsCard: React.FC<{
+  title: string
+  description: string
+  pickers: PopupColorPicker[]
+  fields: Record<string, DisplayFieldConfig | undefined>
+  onPatch: (field: string, patch: Partial<DisplayFieldConfig>) => void
+}> = ({ title, description, pickers, fields, onPatch }) => {
+  const fieldsRef = useRef(fields)
+  useEffect(() => {
+    fieldsRef.current = fields
+  }, [fields])
+  const setColor = (picker: PopupColorPicker, mode: PopupMode, color: string) => {
+    const current = fieldsRef.current[picker.field] ?? { visible: true }
+    const next = { [mode]: { ...(current[mode] || {}), [picker.channel]: color } } as Partial<DisplayFieldConfig>
+    fieldsRef.current = { ...fieldsRef.current, [picker.field]: { ...current, ...next } }
+    onPatch(picker.field, next)
+  }
+  const keys = [...new Set(pickers.map((p) => p.field))]
+  const hasOverrides = keys.some((key) => {
+    const config = fields[key]
+    return config ? fieldHasColorOverrides(config) : false
+  })
+
+  return (
+    <div className="relative flex min-w-0 flex-col rounded-[1.25rem] border border-black/5 bg-white p-5 shadow-sm md:col-span-2 dark:border-white/5 dark:bg-[#0b0f19]">
+      <h3 className="text-[.9375rem] font-bold text-slate-900 dark:text-white">{title}</h3>
+      <p className="mt-0.5 text-[.75rem] font-medium text-slate-500 dark:text-slate-400">{description}</p>
+      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        {(['light', 'dark'] as const).map((mode) => (
+          <div key={mode} className="flex flex-col gap-2" data-testid={`popup-colors-${mode}`}>
+            <p className="text-[.6875rem] font-bold tracking-wide text-slate-500 uppercase dark:text-slate-400">
+              {mode === 'light' ? 'Light theme' : 'Dark theme'}
+            </p>
+            {pickers.map((picker) => (
+              <ColorPicker
+                key={`${picker.field}-${picker.channel}`}
+                label={picker.label}
+                value={fields[picker.field]?.[mode]?.[picker.channel] || picker.fallback[mode]}
+                onChange={(color) => setColor(picker, mode, color)}
+              />
+            ))}
+          </div>
+        ))}
+      </div>
+      {hasOverrides ? (
+        <button
+          type="button"
+          onClick={() => {
+            for (const key of keys) {
+              onPatch(key, {
+                textColor: undefined,
+                backgroundColor: undefined,
+                iconColor: undefined,
+                light: undefined,
+                dark: undefined,
+              })
+            }
+          }}
+          className="mt-4 inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 px-3 py-3 text-[.75rem] font-semibold text-slate-600 transition-colors hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5"
+        >
+          <RotateCcw className="h-3.5 w-3.5" />
+          Reset to default colors
+        </button>
+      ) : null}
+    </div>
+  )
+}
+
+const NP = NOTES_POPUP_FIELDS
+const NOTES_POPUP_PICKERS: PopupColorPicker[] = [
+  {
+    field: NP.popup,
+    channel: 'backgroundColor',
+    label: 'Popup background',
+    fallback: { light: '#fffdf5', dark: '#fffdf5' },
+  },
+  {
+    field: NP.header,
+    channel: 'backgroundColor',
+    label: 'Header background',
+    fallback: { light: '#ebdcb7', dark: '#ebdcb7' },
+  },
+  {
+    field: NP.popup,
+    channel: 'iconColor',
+    label: 'Title (and icons)',
+    fallback: { light: '#000000', dark: '#000000' },
+  },
+  {
+    field: NP.popup,
+    channel: 'textColor',
+    label: 'Description and notes text',
+    fallback: { light: '#000000', dark: '#000000' },
+  },
+  { field: NP.labels, channel: 'textColor', label: 'Field labels', fallback: { light: '#000000', dark: '#000000' } },
+  {
+    field: NP.inputs,
+    channel: 'backgroundColor',
+    label: 'Input background',
+    fallback: { light: '#fdfaf2', dark: '#fdfaf2' },
+  },
+  { field: NP.inputs, channel: 'textColor', label: 'Input text', fallback: { light: '#000000', dark: '#000000' } },
+  { field: NP.inputs, channel: 'iconColor', label: 'Input border', fallback: { light: '#ebdcb7', dark: '#ebdcb7' } },
+  {
+    field: NP.button,
+    channel: 'backgroundColor',
+    label: 'Button background',
+    fallback: { light: '#ca8a04', dark: '#ca8a04' },
+  },
+  { field: NP.button, channel: 'textColor', label: 'Button text', fallback: { light: '#ffffff', dark: '#ffffff' } },
+]
 
 const FieldCard: React.FC<{
   title: string
@@ -2275,6 +2404,16 @@ export function TabSetting({ basePath, settingsTab = 'general', cardId }: TabSet
         )
       case 'my-info-buttons':
         return renderFieldCards(MY_INFO_ACTION_FIELDS, { showTextCol: true, showBgCol: true })
+      case 'notes-popup':
+        return (
+          <PopupColorSettingsCard
+            title="Notes popup colors"
+            description="Colors of the Notepad / Guestbook popup on the public card: title, description, labels, inputs and button, for light and dark mode. Leave as is to keep the notepad look."
+            pickers={NOTES_POPUP_PICKERS}
+            fields={display.fields}
+            onPatch={patchField}
+          />
+        )
       case 'home': {
         // Exact public-card identity tokens (--vbiz-home-heading / --vbiz-home-description).
         const homeIdentityDefaults = homePageIdentityDefaultsFromThemeConfig(resolvedThemeConfig)
