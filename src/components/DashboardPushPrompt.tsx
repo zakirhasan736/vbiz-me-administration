@@ -9,7 +9,7 @@ import {
   markDashboardPushPromptSeenThisSession,
   NOTIFICATIONS_EVENT,
 } from '@/lib/notifications'
-import { readNotificationPermission, shouldShowIosHomeScreenPushGuide } from '@/lib/push/iosPushGuidance'
+import { isIosDevice, readNotificationPermission, shouldShowIosHomeScreenPushGuide } from '@/lib/push/iosPushGuidance'
 import { isOwnerPushPending, markOwnerPushPending, registerOwnerPushForCurrentUser } from '@/lib/push/registerOwnerPush'
 import { canPromptInstall, promptInstall, subscribeInstallPrompt } from '@/lib/pwa/installPrompt'
 import { Bell, X } from 'lucide-react'
@@ -102,7 +102,9 @@ export function DashboardPushPrompt() {
 
       if (dashboardPushPromptSeenThisSession()) return
       maybeOpen()
-      if (readNotificationPermission() === 'default') {
+      // iPhone/iPad only show the permission prompt from a tap. Asking on load shows nothing there
+      // and can come back "denied", so on iOS the pop-up waits for the owner to tap Allow.
+      if (readNotificationPermission() === 'default' && !isIosDevice()) {
         const next = await ensureNotificationPermission()
         if (cancelled) return
         window.dispatchEvent(new Event(NOTIFICATIONS_EVENT))
