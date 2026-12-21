@@ -2,7 +2,7 @@
 
 **Period:** 2026-12-21  
 **Repos:** `vbiz-me-administration` (app, back office, public card, service worker) and `vbiz-me-backend` (API)  
-**Status:** every pull request below is merged and deployed.
+**Status:** every pull request below is merged and deployed, except backend #54 and admin #76 (open at the time of writing).
 
 This log explains what was wrong with notifications, why, what was changed (files and pull requests), and how the
 system works now. Related docs: [`NOTIFICATION_IDENTITY_MATRIX.md`](./NOTIFICATION_IDENTITY_MATRIX.md) (who receives
@@ -151,6 +151,71 @@ Files: `publicCard.service.ts`, `crmReminder.service.ts`, `crmEvent.service.ts`,
   "I confirm this sends at {time} {zone}" tick before scheduling a wish (`src/components/LiveCountdown.tsx`,
   `CreateCrmEventModal.tsx`). Wish delivery is exact to the second (`crmWishScheduler.ts`, unchanged).
 - admin #67, #73 — Card Settings colors for the My Info popup and the Notes popup (light and dark).
+
+---
+
+## 2.11 Event coverage audit and lead-note alerts — backend #54
+
+Every owner event was traced from where it happens to the owner's Backoffice devices (browser or Home Screen
+app). Each sends an **owner-type push** (`save_contact`, `viewer_return` or `meeting_alert`, shown by
+`public/sw.js` as a lock-screen alert that stays until dismissed, `urgency: high`) plus **email** and the
+**bell**:
+
+| Event                                                           | Push | Email | Text         | Source                                                |
+| --------------------------------------------------------------- | ---- | ----- | ------------ | ----------------------------------------------------- |
+| New contact save / new CRM lead                                 | ✓    | ✓     | –            | `publicCard.service.ts` (`savedContactPush`)          |
+| Contact upgraded to a lead                                      | ✓    | ✓     | –            | `publicCard.service.ts`                               |
+| Anonymous contact download                                      | ✓    | ✓     | –            | `publicCard.service.ts`                               |
+| Returning customer                                              | ✓    | ✓     | ✓ once a day | `publicCard.service.ts`                               |
+| Note left on the card                                           | ✓    | ✓     | –            | `publicCard.service.ts`                               |
+| Lead added to your card by someone else                         | ✓    | ✓     | –            | `crm.service.ts`                                      |
+| Lead note by someone else (new in #54)                          | ✓    | ✓     | –            | `leadNote.service.ts`                                 |
+| CRM work note (owner / assignee)                                | ✓    | ✓     | –            | `workNote.service.ts`                                 |
+| 1-on-1 request / confirmed                                      | ✓    | ✓     | ✓            | `oneOnOne.service.ts`                                 |
+| Wish & Outreach delivered (owner)                               | ✓    | ✓     | –            | `crmReminder.service.ts`                              |
+| Wish & Outreach received (lead)                                 | ✓\*  | ✓     | ✓            | `crmReminder.service.ts` (\*if the lead uses vBiz Me) |
+| Wish scheduled / moved / cancelled on your card by someone else | ✓    | ✓     | –            | `crmEvent.service.ts`                                 |
+| Schedule starting                                               | ✓    | ✓     | –            | `crmReminder.service.ts`                              |
+
+- **Gap fixed:** CRM lead notes never alerted anyone. A note added on a lead by someone else (company owner,
+  staff, teammate) now alerts the card's direct owner (push + email + bell). Owners' own actions never alert
+  themselves.
+- **Guard:** `src/test/ownerEventCoverage.test.ts` fails if any event above stops sending an owner push or an
+  email.
+
+---
+
+## 2.12 Alerts pop up over the screen (heads-up) — admin #76
+
+**What was wrong:** on Android, owner alerts reached the lock screen and the notification bar but did not slide
+down over the app in use, the way WhatsApp or SMS do.
+
+**Why:** Android decides this per app and per alert category ("Pop on screen"). Website and Home Screen app alerts
+get a category that shows in the bar and on the lock screen but does not pop up until the phone's owner turns it on
+once. A website cannot change that setting. The push already asks for everything a site can (`urgency: high`,
+`silent: false`, `renotify: true`, vibration, `requireInteraction: true`).
+
+**What changed:** `src/components/PopOnScreenTip.tsx` shows the steps (Android: press and hold an alert → ⚙ →
+Alerting + Pop on screen; Samsung: Alert + Show as pop-up; iPhone: Banners on, Persistent, Immediate delivery).
+It appears in Settings → Notifications and in the Android install pop-up, and the "Send test alert" result points
+to it. Files: `PopOnScreenTip.tsx`, `PopOnScreenTip.test.tsx`, `NotificationsSettings.tsx`,
+`BackofficeInstallNudge.tsx`.
+
+## 2.13 Public card and Backoffice on the same phone (known limit, no code change)
+
+**What happens:** on an Android phone with the Backoffice app installed, opening a public card in Chrome shows
+"Open in app" / "already installed" instead of letting you install the card.
+
+**Why:** both live on `app.vbizme.com`. The Backoffice app covers the whole address (`scope: '/'`, needed because
+Backoffice, CRM and corporate pages sit at the root), and Chrome on Android opens any page inside an installed
+app's address in that app. It does not allow a second app nested inside the first on the same address.
+
+**Who it affects:** only people with the Backoffice installed on that phone (card owners and staff). Customers
+never install the Backoffice, so they can add any public card normally.
+
+**Permanent fix if needed:** serve public cards from their own address (for example `card.vbizme.com/vCard/...`),
+keeping `app.vbizme.com` for the Backoffice. That is a hosting and DNS change, and old card links on
+`app.vbizme.com` would need to keep working or redirect.
 
 ---
 
