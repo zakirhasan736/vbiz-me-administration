@@ -1,6 +1,7 @@
 'use client'
 
 import { BackofficeAppInstall } from '@/components/BackofficeAppInstall'
+import { PopOnScreenTip } from '@/components/PopOnScreenTip'
 import { isAndroidDevice, isIosDevice, readNotificationPermission } from '@/lib/push/iosPushGuidance'
 import { isStandaloneDisplay } from '@/lib/pwa/pwaInstallEnv'
 import { Home, ShieldCheck, X } from 'lucide-react'
@@ -148,7 +149,12 @@ export function BackofficeInstallNudge() {
                 : 'Install the Back Office app so new contacts, 1-on-1 requests, wishes and visitor alerts pop up on your lock screen and over other apps.'}
             </p>
             <BackofficeAppInstall />
-            {platform === 'android' ? <ChromeAlwaysAllowTip className="mt-3" /> : null}
+            {platform === 'android' ? (
+              <>
+                <ChromeAlwaysAllowTip className="mt-3" />
+                <PopOnScreenTip platform="android" className="mt-3" />
+              </>
+            ) : null}
             <button
               type="button"
               onClick={snooze}
