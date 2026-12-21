@@ -1,8 +1,10 @@
 'use client'
 
 import { ConfirmModal } from '@/components/ConfirmModal'
+import { LiveCountdown, LiveElapsed } from '@/components/LiveCountdown'
 import { OneOnOneScheduleModal } from '@/components/admin/OneOnOneScheduleModal'
 import { Pagination } from '@/components/ui'
+import { toTime24, zonedLocalToUtcMs } from '@/lib/wishSendTime'
 import type { OneOnOneRequest, Propose1On1SlotsPayload } from '@/redux/features/oneOnOne/oneOnOne.api'
 import {
   useCancelOneOnOneMeetingMutation,
@@ -44,6 +46,49 @@ function statusLabel(request: OneOnOneRequest) {
   }
   if (request.status === 'open') return 'Awaiting proposed times'
   return request.status
+}
+
+/** Earliest proposed slot that is still ahead, as epoch ms. */
+function nextSlotMs(request: OneOnOneRequest, now: number): { ms: number; timezone: string } | null {
+  let best: { ms: number; timezone: string } | null = null
+  for (const slot of request.slots ?? []) {
+    const ms = zonedLocalToUtcMs(slot.date, toTime24(slot.startTime), slot.timezone || 'America/New_York')
+    if (Number.isFinite(ms) && ms > now && (!best || ms < best.ms)) best = { ms, timezone: slot.timezone }
+  }
+  return best
+}
+
+/** Live timer on each request: meeting countdown, first proposed time, or how long it has waited. */
+function OneOnOneTimer({ request }: { request: OneOnOneRequest }) {
+  const [mountedAt] = useState(() => Date.now())
+  if (request.status === 'scheduled' && request.meeting) {
+    return (
+      <div className="mt-1.5">
+        <LiveCountdown
+          at={request.meeting.startAt}
+          timezone={request.meeting.timezone}
+          label="Meeting in"
+          pastLabel="Meeting time has started"
+        />
+      </div>
+    )
+  }
+  if (request.status === 'awaiting_guest') {
+    const next = nextSlotMs(request, mountedAt)
+    return next ? (
+      <div className="mt-1.5">
+        <LiveCountdown at={next.ms} timezone={next.timezone} label="First proposed time in" />
+      </div>
+    ) : null
+  }
+  if (request.status === 'open') {
+    return (
+      <div className="mt-1.5">
+        <LiveElapsed since={request.createdAt} label="Waiting for your reply ·" />
+      </div>
+    )
+  }
+  return null
 }
 
 export function OneOnOneRequestsPanel({ className }: Props) {
@@ -280,6 +325,7 @@ export function OneOnOneRequestsPanel({ className }: Props) {
                       <Clock className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" />
                       {statusLabel(request)}
                     </p>
+                    <OneOnOneTimer request={request} />
                     {guestMessage && !detailsOpen ? (
                       <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
                         <span className="font-semibold text-slate-500 dark:text-slate-400">Message: </span>

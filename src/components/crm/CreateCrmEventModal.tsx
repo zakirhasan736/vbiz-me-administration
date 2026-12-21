@@ -228,7 +228,12 @@ function CreateCrmEventModalContent({
   const viewerZone = useMemo(() => viewerTimeZone(), [])
   const scheduleValid = Number.isFinite(sendAtMs)
   const scheduleInPast = scheduleValid && sendAtMs <= nowMs
-  const scheduleReady = sendMode === 'now' || (scheduleValid && !scheduleInPast)
+  // The owner must confirm the exact send time + timezone before scheduling. Changing the date,
+  // time or timezone clears the confirmation, so the confirmed time is always the one that sends.
+  const scheduleKey = `${eventDate}|${eventTime}|${timezone}`
+  const [confirmedScheduleKey, setConfirmedScheduleKey] = useState<string | null>(null)
+  const timeConfirmed = confirmedScheduleKey === scheduleKey
+  const scheduleReady = sendMode === 'now' || (scheduleValid && !scheduleInPast && timeConfirmed)
 
   const audienceReady =
     scope === 'global'
@@ -670,6 +675,20 @@ function CreateCrmEventModalContent({
                               time
                               {viewerZone !== timezone ? ` · ${formatInstant(sendAtMs)} your time (${viewerZone})` : ''}
                             </p>
+                            <label className="mt-2 flex cursor-pointer items-start gap-2 text-[12px] font-semibold">
+                              <input
+                                type="checkbox"
+                                data-testid="confirm-send-time"
+                                checked={timeConfirmed}
+                                onChange={(e) => setConfirmedScheduleKey(e.target.checked ? scheduleKey : null)}
+                                className="mt-0.5 h-4 w-4 accent-emerald-600"
+                              />
+                              <span>
+                                I confirm this sends at {formatInstant(sendAtMs, timezone)}{' '}
+                                {timezone.replace('America/', '').replace('_', ' ')} time
+                                {viewerZone !== timezone ? ` (${formatInstant(sendAtMs)} where I am)` : ''}.
+                              </span>
+                            </label>
                           </>
                         )}
                       </div>

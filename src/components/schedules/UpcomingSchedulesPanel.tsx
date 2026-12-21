@@ -1,5 +1,6 @@
 'use client'
 
+import { LiveCountdown } from '@/components/LiveCountdown'
 import { meetLinkLabel } from '@/lib/scheduleMeetingNotifications'
 import { cn } from '@/utils/cn'
 import { Calendar, Clock, ExternalLink } from 'lucide-react'
@@ -11,6 +12,8 @@ export type UpcomingScheduleItem = {
   date: string
   time: string
   startsAt?: string
+  /** Zone the time was set in (shown next to the viewer's own time). */
+  timezone?: string | null
   status: string
   meetLink?: string | null
   scope?: string
@@ -118,6 +121,14 @@ export function UpcomingSchedulesPanel({
                     <p className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
                       <Clock className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" />
                       {formatMeetingWhen(meeting)}
+                    </p>
+                    <p className="mt-1.5">
+                      <LiveCountdown
+                        at={meeting.startsAt}
+                        timezone={meeting.timezone}
+                        label={isNote ? 'Due in' : 'Starts in'}
+                        compact={compact}
+                      />
                     </p>
                   </div>
                   {meeting.meetLink && !isEvent ? (

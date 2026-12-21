@@ -103,6 +103,16 @@ describe('CreateCrmEventModal send timing', () => {
     expect(host.textContent).toContain('Sends in 5h 59m 55s')
 
     setValue(host.querySelector('textarea')!, 'See you soon')
+    // Must confirm the exact time + timezone first.
+    expect(button(host, /^Schedule wish$/).disabled).toBe(true)
+    act(() => (host.querySelector('[data-testid="confirm-send-time"]') as HTMLInputElement).click())
+    expect(host.textContent).toContain('I confirm this sends at')
+    // Changing the time clears the confirmation.
+    setValue(host.querySelector('input[type="time"]')!, '15:30')
+    expect(button(host, /^Schedule wish$/).disabled).toBe(true)
+    // Back to the confirmed time: that exact time was confirmed, so it is allowed again.
+    setValue(host.querySelector('input[type="time"]')!, '15:00')
+    expect(button(host, /^Schedule wish$/).disabled).toBe(false)
     await act(async () => button(host, /^Schedule wish$/).click())
     expect(onSubmit).toHaveBeenCalledWith(
       expect.objectContaining({ sendNow: false, date: '2026-12-07', time: '3:00 PM' })

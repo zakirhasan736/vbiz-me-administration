@@ -1,5 +1,7 @@
 'use client'
 
+import { LiveCountdown } from '@/components/LiveCountdown'
+import { toTime24, zonedLocalToUtcMs } from '@/lib/wishSendTime'
 import {
   useConfirmGuestOneOnOneSlotMutation,
   useGetGuestOneOnOneMeetingQuery,
@@ -132,6 +134,14 @@ export function RequestOneOnOneGuestView() {
                 <p className="whitespace-pre-wrap text-slate-500 dark:text-slate-400">{data.description}</p>
               ) : null}
             </div>
+
+            <LiveCountdown
+              at={zonedLocalToUtcMs(data.date, toTime24(data.startTime), data.timezone || 'America/New_York')}
+              timezone={data.timezone}
+              label="Meeting in"
+              pastLabel="Meeting time has started"
+              className="mt-4"
+            />
 
             {data.joinUrl ? (
               <a
