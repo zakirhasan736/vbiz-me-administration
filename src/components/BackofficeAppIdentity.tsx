@@ -43,8 +43,8 @@ function upsertMeta(name: string, content: string) {
 }
 
 /**
- * Names the back-office Home Screen app after the signed-in owner ("Back Office - Michaelangelo")
- * with their card photo as the icon, so it is never confused with a public card app or someone
+ * Names the back-office Home Screen app "Backoffice - <card name>" with the back-office profile
+ * photo as the icon (the card's photo when there is none), so it is never confused with a public card app or someone
  * else's back office on a shared device. Android/desktop read the manifest; iPhone reads the
  * apple-touch-icon and apple-mobile-web-app-title at the moment of Add to Home Screen.
  */
@@ -65,19 +65,18 @@ export function BackofficeAppIdentity() {
   const pathname = usePathname()
 
   useEffect(() => {
-    if (!card?.slug) {
-      // No card of their own: iPhone can still use the account photo as the Home Screen icon.
-      if (/^https:\/\//i.test(photo)) upsertHeadLink('apple-touch-icon', photo)
-      if (user?.displayName?.trim()) upsertMeta('apple-mobile-web-app-title', backofficeShortName(user.displayName))
-      return
-    }
-    const slug = card.slug
-    upsertHeadLink('manifest', `/backoffice.webmanifest?card=${encodeURIComponent(slug)}`)
-    upsertHeadLink(
-      'apple-touch-icon',
-      backofficeOwnerIcon({ slug, ownerName: card.name, iconToken: card.updatedAt || '0' }, 192)
-    )
-    upsertMeta('apple-mobile-web-app-title', backofficeShortName(card.name))
+    const https = /^https:\/\//i.test(photo) ? photo : ''
+    const slug = card?.slug || ''
+    if (!slug && !https) return
+    // Icon: back-office profile photo first, then the card's photo (rendered as a PNG by
+    // /backoffice-icon). Name: "Backoffice - <card name>".
+    const owner = { slug, ownerName: card?.name || '', photo: https, iconToken: card?.updatedAt || '0' }
+    const query = new URLSearchParams()
+    if (slug) query.set('card', slug)
+    if (https) query.set('photo', https)
+    upsertHeadLink('manifest', `/backoffice.webmanifest?${query.toString()}`)
+    upsertHeadLink('apple-touch-icon', backofficeOwnerIcon(owner, 192))
+    upsertMeta('apple-mobile-web-app-title', backofficeShortName(card?.name || user?.displayName))
   }, [card?.slug, card?.name, card?.updatedAt, pathname, photo, user?.displayName])
 
   return null

@@ -7,19 +7,32 @@ import { describe, expect, it } from 'vitest'
 const row = (over: Partial<ApiProfile>) => ({ id: 'x', slug: 's', name: 'N', ...over }) as ApiProfile
 
 describe('back-office app named after the owner', () => {
-  it('uses "Back Office - <owner>" and the owner card photo as icon', () => {
-    const m = buildBackofficeManifest({ slug: 'michaelangelo', ownerName: 'Michaelangelo', iconToken: 'abc' })
-    expect(m.short_name).toBe('Back Office - Michaelangelo')
-    expect(m.name).toBe('vBiz Me Back Office - Michaelangelo')
-    expect(m.icons[0].src).toBe('/vCard/michaelangelo/icon/192?v=abc')
+  it('saves as "Backoffice - <card name>"; icon = profile photo, card photo as fallback', () => {
+    const m = buildBackofficeManifest({
+      slug: 'michaelangelo',
+      ownerName: 'Michaelangelo',
+      photo: 'https://cdn.example.com/me.jpg',
+      iconToken: 'abc',
+    })
+    expect(m.short_name).toBe('Backoffice - Michaelangelo')
+    expect(m.name).toBe('Backoffice - Michaelangelo')
+    expect(m.icons[0].src).toBe(
+      '/backoffice-icon/192?card=michaelangelo&photo=https%3A%2F%2Fcdn.example.com%2Fme.jpg&v=abc'
+    )
+    const noPhoto = buildBackofficeManifest({
+      slug: 'michaelangelo',
+      ownerName: 'Michaelangelo',
+      photo: 'http://x/a.jpg',
+    })
+    expect(noPhoto.icons[0].src).toBe('/backoffice-icon/192?card=michaelangelo&v=0')
     expect(m).toMatchObject({ id: '/', start_url: '/', scope: '/', display: 'standalone' })
   })
 
   it('falls back to the vBiz Me logo and name without an owner', async () => {
-    expect(backofficeShortName()).toBe('vBiz Me Back Office')
+    expect(backofficeShortName()).toBe('vBiz Me Backoffice')
     const res = await GET(new Request('https://app.vbizme.com/backoffice.webmanifest?card=../../etc'))
     const m = await res.json()
-    expect(m.short_name).toBe('vBiz Me Back Office')
+    expect(m.short_name).toBe('vBiz Me Backoffice')
     expect(m.icons[0].src).toBe('/icon-vbizme-192.png')
   })
 

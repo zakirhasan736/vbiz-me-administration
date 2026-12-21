@@ -49,18 +49,30 @@ describe('BackofficeAppIdentity in the page', () => {
     await render()
     expect(state.calls[0]).toMatchObject({ scope: 'owned' })
     expect(hrefs('apple-touch-icon')).toEqual([
-      '/vCard/michaelangelo/icon/192?v=t1',
-      '/vCard/michaelangelo/icon/192?v=t1',
+      '/backoffice-icon/192?card=michaelangelo&v=t1',
+      '/backoffice-icon/192?card=michaelangelo&v=t1',
     ])
     expect(hrefs('manifest')).toEqual(['/backoffice.webmanifest?card=michaelangelo'])
+  })
+
+  it('back-office profile photo comes first, with the card as fallback', async () => {
+    state.photoURL = 'https://cdn.example.com/me.jpg'
+    state.owned = [{ id: 'c1', slug: 'michaelangelo', name: 'Michaelangelo', userId: 'u1', updatedAt: 't1' }]
+    await render()
+    expect(hrefs('apple-touch-icon')[0]).toBe(
+      '/backoffice-icon/192?card=michaelangelo&photo=https%3A%2F%2Fcdn.example.com%2Fme.jpg&v=t1'
+    )
+    expect(hrefs('manifest')[0]).toBe(
+      '/backoffice.webmanifest?card=michaelangelo&photo=https%3A%2F%2Fcdn.example.com%2Fme.jpg'
+    )
     expect(document.head.querySelector('meta[name="apple-mobile-web-app-title"]')?.getAttribute('content')).toBe(
-      'Back Office - Michaelangelo'
+      'Backoffice - Michaelangelo'
     )
   })
 
-  it('no card of their own: iPhone icon falls back to the account photo', async () => {
+  it('no card of their own: the profile photo is still the icon', async () => {
     state.photoURL = 'https://cdn.example.com/me.jpg'
     await render()
-    expect(hrefs('apple-touch-icon')).toEqual(['https://cdn.example.com/me.jpg', 'https://cdn.example.com/me.jpg'])
+    expect(hrefs('apple-touch-icon')[0]).toBe('/backoffice-icon/192?photo=https%3A%2F%2Fcdn.example.com%2Fme.jpg&v=0')
   })
 })
