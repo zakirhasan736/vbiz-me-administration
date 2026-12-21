@@ -2,6 +2,7 @@
 
 import { BackofficeAppInstall } from '@/components/BackofficeAppInstall'
 import { ChromeAlwaysAllowTip } from '@/components/BackofficeInstallNudge'
+import { PopOnScreenTip } from '@/components/PopOnScreenTip'
 import { AlertChannelSwitches } from '@/components/settings/AlertChannelSwitches'
 import {
   activateDashboardPush,
@@ -11,6 +12,7 @@ import {
 } from '@/lib/notifications'
 import {
   isAndroidDevice,
+  isIosDevice,
   readNotificationPermission,
   shouldShowIosHomeScreenPushGuide,
 } from '@/lib/push/iosPushGuidance'
@@ -39,6 +41,7 @@ export default function NotificationsSettings() {
   const [pushOn, setPushOn] = useState(true)
   const [confirmOff, setConfirmOff] = useState(false)
   const [android, setAndroid] = useState(false)
+  const [ios, setIos] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -50,6 +53,7 @@ export default function NotificationsSettings() {
       setPerm(readNotificationPermission())
       setIosGuide(shouldShowIosHomeScreenPushGuide())
       setAndroid(isAndroidDevice())
+      setIos(isIosDevice())
       setIsOwner(isOwnerPushDevice())
       setPushOn(getNotificationPrefs().browserPush)
       setHasSub(Boolean(sub))
@@ -101,7 +105,11 @@ export default function NotificationsSettings() {
     setBusy(true)
     setTestResult(null)
     const res = await sendOwnerTestPush(8)
-    setTestResult(res.ok ? `Test scheduled — lock your phone in ~${res.delaySeconds}s` : res.message)
+    setTestResult(
+      res.ok
+        ? `Test scheduled — lock your phone or switch to another app in ~${res.delaySeconds}s. If it only shows in the notification bar, see "Make alerts pop up over the screen" below.`
+        : res.message
+    )
     setBusy(false)
   }
 
@@ -244,6 +252,7 @@ export default function NotificationsSettings() {
       {/* Back-office Home Screen app (required on iPhone/iPad, recommended on Android) */}
       <BackofficeAppInstall />
       {android ? <ChromeAlwaysAllowTip /> : null}
+      {android ? <PopOnScreenTip platform="android" /> : ios && !iosGuide ? <PopOnScreenTip platform="ios" /> : null}
 
       {/* Isolation + multi-device */}
       <div className="rounded-3xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-white/5">
