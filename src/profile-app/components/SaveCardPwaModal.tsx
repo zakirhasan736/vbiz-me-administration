@@ -7,11 +7,14 @@ import {
   getServerPwaBadgeCountSnapshot,
   subscribePwaBadgeCount,
 } from '@/lib/push/pwaBadgeCount'
+import { directlyOwnedIds } from '@/lib/push/registerOwnerPush'
 import type { PwaInstallSurface } from '@/lib/pwa/pwaInstallEnv'
 import { resolvePwaInstallPreviewIconUrl } from '@/lib/pwa/resolvePublicCardPwa'
 import { ProfileModalShell } from '@/profile-app/components/ProfileModalShell'
 import { openCardInSafari, usePwaInstall } from '@/profile-app/hooks/usePwaInstall'
 import { useProfileDisplay } from '@/profile-app/lib/profileDisplayContext'
+import { useAuth } from '@/providers/AuthProvider'
+import { useGetProfilesQuery } from '@/redux/features/profiles/profiles.api'
 import { useGetAboutMeQuery } from '@/redux/features/sections/aboutMe.api'
 import { Check, Cloud, Home, Loader2, Lock, Smartphone, Sparkles, WifiOff, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
@@ -47,6 +50,16 @@ export function SaveCardPwaModal({
   const added = isInstalled || nativeAdded
 
   const profileId = cardOwnerId?.trim() || ''
+  // Card owners used to add their own public card to the Home Screen expecting owner alerts.
+  // That icon is the customer app (follower alerts only), so tell a signed-in owner where to go.
+  const { user } = useAuth()
+  const { data: myProfiles } = useGetProfilesQuery(
+    { status: 'all', skip: 0, limit: 100 },
+    { skip: !isOpen || !profileId || !user?.uid }
+  )
+  const viewerOwnsCard = Boolean(
+    profileId && user?.uid && directlyOwnedIds(myProfiles?.items ?? [], user.uid).includes(profileId)
+  )
   const { data: aboutMe } = useGetAboutMeQuery(profileId, {
     skip: !isOpen || !profileId,
   })
@@ -188,6 +201,22 @@ export function SaveCardPwaModal({
                   : 'Open it in one tap, keep it offline, and get the latest updates.'}
             </p>
           </div>
+
+          {viewerOwnsCard ? (
+            <div
+              data-testid="owner-backoffice-note"
+              className="mb-2.5 rounded-xl border border-amber-300/40 bg-amber-400/10 px-3 py-2 text-left text-[12px] leading-snug"
+            >
+              <p className="font-bold">This is your card.</p>
+              <p className="mt-0.5">
+                This icon is for your customers. To get your own alerts (new contacts, 1-on-1 requests, notes), add the
+                vBiz Me back office to your Home Screen instead.
+              </p>
+              <a href="/settings/notifications" className="mt-1 inline-block font-bold underline">
+                Open back-office alert setup
+              </a>
+            </div>
+          ) : null}
 
           <div className="mb-2.5 grid grid-cols-3 gap-1.5">
             <PwaBenefit icon={Home} label="Home icon" />

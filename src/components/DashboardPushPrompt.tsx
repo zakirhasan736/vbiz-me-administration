@@ -1,5 +1,6 @@
 'use client'
 
+import { BackofficeAppInstall } from '@/components/BackofficeAppInstall'
 import {
   DASHBOARD_PUSH_PROMPT_EVENT,
   dashboardPushPromptSeenThisSession,
@@ -241,12 +242,7 @@ export function DashboardPushPrompt() {
           {iosGuide ? 'Get alerts on your iPhone' : 'Allow notifications'}
         </h2>
         {iosGuide ? (
-          <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-sm leading-relaxed font-medium text-slate-600 dark:text-slate-300">
-            <li>In Safari, tap the Share button.</li>
-            <li>Tap Add to Home Screen, then Add.</li>
-            <li>Open vBiz Me from the new Home Screen icon and sign in.</li>
-            <li>Tap Allow when asked about notifications.</li>
-          </ol>
+          <BackofficeAppInstall compact />
         ) : (
           <>
             <p className="mt-2 text-sm leading-relaxed font-medium text-slate-500 dark:text-slate-400">

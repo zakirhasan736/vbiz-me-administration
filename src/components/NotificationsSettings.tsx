@@ -1,5 +1,6 @@
 'use client'
 
+import { BackofficeAppInstall } from '@/components/BackofficeAppInstall'
 import {
   activateDashboardPush,
   deactivateDashboardPush,
@@ -12,7 +13,7 @@ import { getReadyRegistration, isOwnerPushDevice, pausePushForWorker } from '@/p
 import { useAuth } from '@/providers/AuthProvider'
 import { useGetProfilesQuery } from '@/redux/features/profiles/profiles.api'
 import { cn } from '@/utils/cn'
-import { AlertTriangle, Bell, CheckCircle2, Home, Monitor, Shield, Smartphone } from 'lucide-react'
+import { AlertTriangle, Bell, CheckCircle2, Monitor, Shield, Smartphone } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 
 export default function NotificationsSettings() {
@@ -229,26 +230,8 @@ export default function NotificationsSettings() {
         {testResult && <p className="mt-3 text-xs font-semibold text-slate-600 dark:text-slate-300">{testResult}</p>}
       </div>
 
-      {/* iOS Home Screen guide */}
-      {iosGuide && (
-        <div className="rounded-3xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-white/5">
-          <div className="mb-3 flex items-center gap-2">
-            <Home className="h-5 w-5 text-slate-500" />
-            <h2 className="font-black text-slate-900 dark:text-white">iPhone / iPad steps</h2>
-          </div>
-          <ol className="list-decimal space-y-2 pl-5 text-sm font-medium text-slate-600 dark:text-slate-300">
-            <li>In Safari, tap the Share button (square with arrow).</li>
-            <li>
-              Tap <strong>Add to Home Screen</strong>, then Add.
-            </li>
-            <li>Open vBiz Me from the new Home Screen icon and sign in.</li>
-            <li>Come back here and tap Allow when asked.</li>
-          </ol>
-          <p className="mt-3 text-xs text-slate-500">
-            Android can also Add to Home Screen for better reliability, but it is not required.
-          </p>
-        </div>
-      )}
+      {/* Back-office Home Screen app (required on iPhone/iPad, recommended on Android) */}
+      <BackofficeAppInstall />
 
       {/* Isolation + multi-device */}
       <div className="rounded-3xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-white/5">
