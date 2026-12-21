@@ -2,7 +2,7 @@
 
 **Period:** 2026-12-21  
 **Repos:** `vbiz-me-administration` (app, back office, public card, service worker) and `vbiz-me-backend` (API)  
-**Status:** every pull request below is merged and deployed, except backend #55 and admin #76 and #78 (open at the time of writing).
+**Status:** every pull request below is merged and deployed, except backend #55 and admin #78 (open at the time of writing).
 
 This log explains what was wrong with notifications, why, what was changed (files and pull requests), and how the
 system works now. Related docs: [`NOTIFICATION_IDENTITY_MATRIX.md`](./NOTIFICATION_IDENTITY_MATRIX.md) (who receives
