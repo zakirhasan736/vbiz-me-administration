@@ -416,7 +416,8 @@ export type DashboardStatsQuery = {
 }
 
 export type ProfilesListQuery = {
-  scope?: 'created'
+  /** created = cards I created; owned = only cards I directly own (also for admins). */
+  scope?: 'created' | 'owned'
   q?: string
   status?: 'all' | 'active' | 'inactive' | 'paused' | 'suspended' | 'draft'
   sortBy?: 'createdAt' | 'updatedAt' | 'name' | 'viewCount'
