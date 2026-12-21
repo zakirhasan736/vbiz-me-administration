@@ -1,5 +1,7 @@
 'use client'
 
+import { CrmAudioRecorder } from '@/components/crm/CrmAudioRecorder'
+import { CrmVideoRecorderModal } from '@/components/crm/CrmVideoRecorderModal'
 import { SkeletonImage, SkeletonVideo } from '@/components/media/SkeletonMedia'
 import { AvatarMediaFramePreview } from '@/components/vcard/AvatarMediaFramePreview'
 import {
@@ -18,7 +20,18 @@ import {
 } from '@/lib/media/uploadMediaWithProgress'
 import { isVideoUrl } from '@/lib/mediaUrl'
 import { cn } from '@/utils/cn'
-import { FileAudio, FileIcon, FileText, FileVideo, Image as ImageIcon, Loader2, Trash2, Upload, X } from 'lucide-react'
+import {
+  FileAudio,
+  FileIcon,
+  FileText,
+  FileVideo,
+  Image as ImageIcon,
+  Loader2,
+  Trash2,
+  Upload,
+  Video,
+  X,
+} from 'lucide-react'
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 
 export type MediaUploadResult = {
@@ -46,6 +59,11 @@ export type MediaFileUploaderProps = {
   /** Drag crop for featured images and videos. */
   mediaFrame?: ProfileMediaFrame | null
   onMediaFrameChange?: (frame: ProfileMediaFrame | null) => void
+  /**
+   * Show "Record audio" and "Record video" next to upload (same recorders as Wish & Outreach). The
+   * recording is uploaded like a picked file and replaces the current one.
+   */
+  recordable?: boolean
 }
 
 const DEFAULT_ACCEPT = [
@@ -206,6 +224,7 @@ export function MediaFileUploader({
   accent = 'primary',
   mediaFrame = null,
   onMediaFrameChange,
+  recordable = false,
 }: MediaFileUploaderProps) {
   const inputId = useId()
   const inputRef = useRef<HTMLInputElement>(null)
@@ -220,6 +239,8 @@ export function MediaFileUploader({
   const [urlDraft, setUrlDraft] = useState('')
   const [checkingUrl, setCheckingUrl] = useState(false)
   const [clearing, setClearing] = useState(false)
+  const [audioRecording, setAudioRecording] = useState(false)
+  const [videoRecorderOpen, setVideoRecorderOpen] = useState(false)
 
   const styles = accentMap[accent]
   const videoOnly = isVideoOnlyAccept(accept)
@@ -660,7 +681,45 @@ export function MediaFileUploader({
         </div>
       ) : null}
 
+      {recordable ? (
+        <div
+          data-testid="media-record-controls"
+          className={cn('gap-2', audioRecording ? 'flex flex-col' : 'grid grid-cols-1 sm:grid-cols-2')}
+        >
+          {acceptAllowsAudio(accept) ? (
+            <CrmAudioRecorder
+              disabled={disabled || uploading || videoRecorderOpen}
+              busy={uploading}
+              onRecordingChange={setAudioRecording}
+              onRecorded={applyUpload}
+              startLabel="Record audio"
+              accent={accent === 'rose' ? 'rose' : 'indigo'}
+            />
+          ) : null}
+          {!audioRecording ? (
+            <button
+              type="button"
+              disabled={disabled || uploading}
+              onClick={() => setVideoRecorderOpen(true)}
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 disabled:opacity-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
+            >
+              <Video className="h-4 w-4" />
+              Record video
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
       {error ? <p className="pl-1 text-[12px] font-medium text-rose-600 dark:text-rose-400">{error}</p> : null}
+
+      {recordable ? (
+        <CrmVideoRecorderModal
+          open={videoRecorderOpen}
+          onClose={() => setVideoRecorderOpen(false)}
+          onRecorded={applyUpload}
+          uploading={uploading}
+        />
+      ) : null}
     </div>
   )
 }

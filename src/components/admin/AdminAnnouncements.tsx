@@ -629,7 +629,8 @@ export default function AdminAnnouncements() {
                 value={(bannerDraft?.mediaUrl ?? liveAnnouncement?.meta?.mediaUrl) || null}
                 fileName={bannerDraft?.mediaName || null}
                 accept="image/gif,video/*,audio/*"
-                label="Add a GIF, video, or audio file"
+                recordable
+                label="Add a GIF, video, or audio file, or record one"
                 hint="Optional. Cards and the back office open it in a full-screen popup. Text-only stays a banner."
                 onChange={(next) => {
                   if (!next?.url) {
