@@ -91,7 +91,7 @@ export function BackofficeAppInstall({ compact = false }: { compact?: boolean })
               <strong>Add</strong>.
             </li>
             <li>
-              Open <strong>vBiz Me</strong> from the new Home Screen icon and sign in.
+              Open the new <strong>Back Office</strong> icon (your photo and name) and sign in.
             </li>
             <li>
               Go to <strong>Settings → Notifications</strong> and tap <strong>Allow</strong>.

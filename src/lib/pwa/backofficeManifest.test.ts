@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 
 describe('back-office Home Screen app (iPhone owner push)', () => {
   it('serves a standalone manifest covering the whole back office', async () => {
-    const res = GET()
+    const res = await GET()
     expect(res.headers.get('Content-Type')).toBe('application/manifest+json')
     const manifest = await res.json()
     expect(manifest).toMatchObject({ id: '/', start_url: '/', scope: '/', display: 'standalone' })
