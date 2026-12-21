@@ -130,6 +130,13 @@ describe('service worker push delivery', () => {
     await sw.push(alert)
     expect(sw.shown[0].options.tag).toBe(sw.shown[1].options.tag)
   })
+
+  it('keeps different owner alerts without an event id as separate notifications', async () => {
+    const sw = loadWorker()
+    await sw.push({ title: 'Jane saved your contact', body: 'Jane downloaded it.', type: 'save_contact', slug: 'mike' })
+    await sw.push({ title: 'Sam saved your contact', body: 'Sam downloaded it.', type: 'save_contact', slug: 'mike' })
+    expect(sw.shown[0].options.tag).not.toBe(sw.shown[1].options.tag)
+  })
 })
 
 describe('service worker subscription renewal', () => {
