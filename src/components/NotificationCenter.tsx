@@ -20,6 +20,7 @@ import {
   type NotificationTopic,
 } from '@/lib/notifications'
 import { readNotificationPermission, shouldShowIosHomeScreenPushGuide } from '@/lib/push/iosPushGuidance'
+import { directlyOwnedIds } from '@/lib/push/registerOwnerPush'
 import { getReadyRegistration, pausePushForWorker } from '@/profile-app/lib/pushNotifications'
 import { useAuth } from '@/providers/AuthProvider'
 import { clearActiveAnnouncementBannerCache } from '@/redux/features/adminAnnouncements/adminAnnouncements.api'
@@ -138,9 +139,11 @@ export function NotificationCenter({ audience, topic, title = 'Your Alerts', cla
     { status: 'all', skip: 0, limit: 100 },
     { skip: audience === 'admin' }
   )
+  // Only the DIRECT owner of each card. Corporate parent must not see member-card
+  // alerts in the bell (member sees only their own card; parent sees only parent cards).
   const ownedProfileIds = useMemo(
-    () => (profilesResult?.items ?? []).map((row) => row.id).filter(Boolean),
-    [profilesResult?.items]
+    () => directlyOwnedIds(profilesResult?.items ?? [], user?.uid),
+    [profilesResult?.items, user?.uid]
   )
   const btnRef = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
