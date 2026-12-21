@@ -2,7 +2,7 @@
 
 **Period:** 2026-12-21  
 **Repos:** `vbiz-me-administration` (app, back office, public card, service worker) and `vbiz-me-backend` (API)  
-**Status:** every pull request below is merged and deployed, except backend #54 and admin #76 (open at the time of writing).
+**Status:** every pull request below is merged and deployed, except backend #55 and admin #76 and #78 (open at the time of writing).
 
 This log explains what was wrong with notifications, why, what was changed (files and pull requests), and how the
 system works now. Related docs: [`NOTIFICATION_IDENTITY_MATRIX.md`](./NOTIFICATION_IDENTITY_MATRIX.md) (who receives
@@ -216,6 +216,38 @@ never install the Backoffice, so they can add any public card normally.
 **Permanent fix if needed:** serve public cards from their own address (for example `card.vbizme.com/vCard/...`),
 keeping `app.vbizme.com` for the Backoffice. That is a hosting and DNS change, and old card links on
 `app.vbizme.com` would need to keep working or redirect.
+
+---
+
+## 2.14 Wish & Outreach media reaches the lead — backend #55, admin #78
+
+**What was wrong:** leads got the wish text but not the video, audio, recordings or attachments.
+
+- Text: every file went in as a long storage link. With two or more files the text passed 320 characters and the
+  end was cut off, links included. Carriers also often filter texts that carry raw storage links.
+- Email: plain links to raw files. Push: no media, and a tap opened only the first file.
+- Recordings were `.webm` (Chrome's default), which many phones, especially iPhones, cannot open from a link.
+
+**What changed:**
+
+- Every delivered wish has a signed page, `https://app.vbizme.com/wish/{id}.{signature}`, with the card photo and
+  name, the message, a player for each video, audio and recording, photos, files, and a download link under each
+  player. The signature means nobody can open other wishes by guessing ids. Only delivered, not-cancelled wishes
+  show. Not indexed by search engines.
+- Text: one short link plus what's inside ("Includes a video, audio and a photo."), so it always fits.
+- Email: photos shown in the email; Watch video / Play audio buttons open the page (email apps cannot play media);
+  files link directly; an "Open your wish" button.
+- Push: opens the wish page; the first photo shows as the big picture on Android and Windows.
+- New recordings are MP4 when the browser can record it (Chrome 126+, Safari), so they play on iPhone.
+
+**Files:** backend `src/utils/wishLink.ts`, `src/utils/wishEmail.ts`, `src/services/wishPage.service.ts`,
+`src/services/crmReminder.service.ts`, `src/services/exactOwnerNotify.service.ts`,
+`src/controller/public.controller.ts`, `src/router/public.route.ts`, test `src/test/wishMediaDelivery.test.ts`;
+admin `src/app/wish/[token]/page.tsx`, `src/lib/wish/loadPublicWish.ts`, `src/lib/media/mediaRecorderMime.ts`,
+`src/app/robots.ts`, test `src/lib/wish/loadPublicWish.test.ts`.
+
+**Note:** wishes already sent before this deploy still have the old links. New wishes, and scheduled wishes that
+go out after the deploy, use the wish page.
 
 ---
 
