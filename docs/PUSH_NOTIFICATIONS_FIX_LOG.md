@@ -2,7 +2,7 @@
 
 **Period:** 2026-12-21  
 **Repos:** `vbiz-me-administration` (app, back office, public card, service worker) and `vbiz-me-backend` (API)  
-**Status:** every pull request below is merged and deployed.
+**Status:** every pull request below is merged and deployed, except backend #54 (open at the time of writing).
 
 This log explains what was wrong with notifications, why, what was changed (files and pull requests), and how the
 system works now. Related docs: [`NOTIFICATION_IDENTITY_MATRIX.md`](./NOTIFICATION_IDENTITY_MATRIX.md) (who receives
@@ -151,6 +151,37 @@ Files: `publicCard.service.ts`, `crmReminder.service.ts`, `crmEvent.service.ts`,
   "I confirm this sends at {time} {zone}" tick before scheduling a wish (`src/components/LiveCountdown.tsx`,
   `CreateCrmEventModal.tsx`). Wish delivery is exact to the second (`crmWishScheduler.ts`, unchanged).
 - admin #67, #73 — Card Settings colors for the My Info popup and the Notes popup (light and dark).
+
+---
+
+## 2.11 Event coverage audit and lead-note alerts — backend #54
+
+Every owner event was traced from where it happens to the owner's Backoffice devices (browser or Home Screen
+app). Each sends an **owner-type push** (`save_contact`, `viewer_return` or `meeting_alert`, shown by
+`public/sw.js` as a lock-screen alert that stays until dismissed, `urgency: high`) plus **email** and the
+**bell**:
+
+| Event                                                           | Push | Email | Text         | Source                                                |
+| --------------------------------------------------------------- | ---- | ----- | ------------ | ----------------------------------------------------- |
+| New contact save / new CRM lead                                 | ✓    | ✓     | –            | `publicCard.service.ts` (`savedContactPush`)          |
+| Contact upgraded to a lead                                      | ✓    | ✓     | –            | `publicCard.service.ts`                               |
+| Anonymous contact download                                      | ✓    | ✓     | –            | `publicCard.service.ts`                               |
+| Returning customer                                              | ✓    | ✓     | ✓ once a day | `publicCard.service.ts`                               |
+| Note left on the card                                           | ✓    | ✓     | –            | `publicCard.service.ts`                               |
+| Lead added to your card by someone else                         | ✓    | ✓     | –            | `crm.service.ts`                                      |
+| Lead note by someone else (new in #54)                          | ✓    | ✓     | –            | `leadNote.service.ts`                                 |
+| CRM work note (owner / assignee)                                | ✓    | ✓     | –            | `workNote.service.ts`                                 |
+| 1-on-1 request / confirmed                                      | ✓    | ✓     | ✓            | `oneOnOne.service.ts`                                 |
+| Wish & Outreach delivered (owner)                               | ✓    | ✓     | –            | `crmReminder.service.ts`                              |
+| Wish & Outreach received (lead)                                 | ✓\*  | ✓     | ✓            | `crmReminder.service.ts` (\*if the lead uses vBiz Me) |
+| Wish scheduled / moved / cancelled on your card by someone else | ✓    | ✓     | –            | `crmEvent.service.ts`                                 |
+| Schedule starting                                               | ✓    | ✓     | –            | `crmReminder.service.ts`                              |
+
+- **Gap fixed:** CRM lead notes never alerted anyone. A note added on a lead by someone else (company owner,
+  staff, teammate) now alerts the card's direct owner (push + email + bell). Owners' own actions never alert
+  themselves.
+- **Guard:** `src/test/ownerEventCoverage.test.ts` fails if any event above stops sending an owner push or an
+  email.
 
 ---
 
