@@ -153,3 +153,24 @@ describe('MediaFileUploader paste URL', () => {
     expect(img.querySelector('iframe')).toBeNull()
   })
 })
+
+describe('MediaFileUploader recording', () => {
+  it('shows Record audio and Record video only when recordable', () => {
+    const plain = render(<MediaFileUploader onChange={vi.fn()} accept="image/gif,video/*,audio/*" />)
+    expect(plain.querySelector('[data-testid="media-record-controls"]')).toBeNull()
+
+    const host = render(<MediaFileUploader onChange={vi.fn()} accept="image/gif,video/*,audio/*" recordable />)
+    const controls = host.querySelector('[data-testid="media-record-controls"]')
+    expect(controls?.textContent).toContain('Record audio')
+    expect(controls?.textContent).toContain('Record video')
+    // Upload stays available next to recording.
+    expect(host.querySelector('input[type="file"]')).not.toBeNull()
+  })
+
+  it('hides audio recording when the field does not take audio', () => {
+    const host = render(<MediaFileUploader onChange={vi.fn()} accept="image/gif,video/*" recordable />)
+    const controls = host.querySelector('[data-testid="media-record-controls"]')
+    expect(controls?.textContent).not.toContain('Record audio')
+    expect(controls?.textContent).toContain('Record video')
+  })
+})

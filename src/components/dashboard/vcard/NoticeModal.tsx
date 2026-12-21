@@ -142,7 +142,8 @@ export function NoticeModal({
             value={mediaUrl || null}
             fileName={mediaName || null}
             accept="image/gif,video/*,audio/*"
-            label="Add a GIF, video, or audio file"
+            recordable
+            label="Add a GIF, video, or audio file, or record one"
             hint="Optional. Visitors get a full-screen popup. Text-only notices stay as a banner."
             onChange={(next) => {
               if (!next?.url) {

@@ -516,8 +516,9 @@ export function CorporateControlsHub({
                     value={broadcastMediaUrl || null}
                     fileName={broadcastMediaName || null}
                     accept="image/gif,video/*,audio/*"
+                    recordable
                     disabled={broadcastTargetLocked}
-                    label="Add a GIF, video, or audio file"
+                    label="Add a GIF, video, or audio file, or record one"
                     hint="Optional. The card opens it in a full-screen popup. Text-only notices stay as a banner."
                     onChange={(next) => {
                       if (!next?.url) {
