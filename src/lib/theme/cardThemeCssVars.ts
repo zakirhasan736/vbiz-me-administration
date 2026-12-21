@@ -1496,17 +1496,24 @@ ${themeUi('.vbiz-icon-btn:hover')} {
    Apply on profile root AND modal panel (v1 portals outside the root). */
 .vbiz-profile-root .vbiz-my-info-label,
 .vbiz-modal-panel .vbiz-my-info-label {
-  color: var(--vbiz-primary) !important;
+  color: var(--vbiz-my-info-label, var(--vbiz-primary)) !important;
 }
 .vbiz-profile-root .vbiz-my-info-value,
 .vbiz-modal-panel .vbiz-my-info-value {
-  color: var(--vbiz-accent) !important;
+  color: var(--vbiz-my-info-value, var(--vbiz-accent)) !important;
 }
 .vbiz-profile-root .vbiz-my-info-icon,
 .vbiz-modal-panel .vbiz-my-info-icon {
-  color: var(--vbiz-primary) !important;
-  border-color: color-mix(in srgb, var(--vbiz-primary) 40%, transparent) !important;
-  background-color: color-mix(in srgb, var(--vbiz-primary) 14%, transparent) !important;
+  color: var(--vbiz-my-info-label, var(--vbiz-primary)) !important;
+  border-color: color-mix(in srgb, var(--vbiz-my-info-label, var(--vbiz-primary)) 40%, transparent) !important;
+  background-color: color-mix(in srgb, var(--vbiz-my-info-label, var(--vbiz-primary)) 14%, transparent) !important;
+}
+/* Card Settings → My Info popup colors: row background + popup name. */
+.vbiz-modal-panel .vbiz-my-info-row {
+  background-color: var(--vbiz-my-info-row, color-mix(in srgb, var(--vbiz-surface) 88%, transparent)) !important;
+}
+.vbiz-modal-panel .vbiz-my-info-header .vbiz-modal-heading {
+  color: var(--vbiz-my-info-label, var(--vbiz-primary)) !important;
 }
 .vbiz-profile-root .vbiz-my-info-icon svg,
 .vbiz-modal-panel .vbiz-my-info-icon svg {
@@ -1520,9 +1527,9 @@ ${themeUi('.vbiz-icon-btn:hover')} {
 }
 /* My Info popup header chip follows primary (labels), not accent. */
 .vbiz-modal-panel .vbiz-my-info-header .vbiz-modal-icon-chip {
-  color: var(--vbiz-primary) !important;
-  border-color: color-mix(in srgb, var(--vbiz-primary) 40%, transparent) !important;
-  background-color: color-mix(in srgb, var(--vbiz-primary) 14%, transparent) !important;
+  color: var(--vbiz-my-info-label, var(--vbiz-primary)) !important;
+  border-color: color-mix(in srgb, var(--vbiz-my-info-label, var(--vbiz-primary)) 40%, transparent) !important;
+  background-color: color-mix(in srgb, var(--vbiz-my-info-label, var(--vbiz-primary)) 14%, transparent) !important;
 }
 .vbiz-modal-row-selected {
   background: linear-gradient(to bottom right, var(--vbiz-accent), var(--vbiz-accent-dark)) !important;
