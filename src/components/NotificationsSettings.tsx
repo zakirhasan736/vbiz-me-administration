@@ -1,13 +1,18 @@
 'use client'
 
 import { BackofficeAppInstall } from '@/components/BackofficeAppInstall'
+import { ChromeAlwaysAllowTip } from '@/components/BackofficeInstallNudge'
 import {
   activateDashboardPush,
   deactivateDashboardPush,
   getNotificationPrefs,
   NOTIFICATIONS_EVENT,
 } from '@/lib/notifications'
-import { readNotificationPermission, shouldShowIosHomeScreenPushGuide } from '@/lib/push/iosPushGuidance'
+import {
+  isAndroidDevice,
+  readNotificationPermission,
+  shouldShowIosHomeScreenPushGuide,
+} from '@/lib/push/iosPushGuidance'
 import { directlyOwnedIds, sendOwnerTestPush } from '@/lib/push/registerOwnerPush'
 import { getReadyRegistration, isOwnerPushDevice, pausePushForWorker } from '@/profile-app/lib/pushNotifications'
 import { useAuth } from '@/providers/AuthProvider'
@@ -32,6 +37,7 @@ export default function NotificationsSettings() {
   const [iosGuide, setIosGuide] = useState(false)
   const [pushOn, setPushOn] = useState(true)
   const [confirmOff, setConfirmOff] = useState(false)
+  const [android, setAndroid] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -42,6 +48,7 @@ export default function NotificationsSettings() {
       if (cancelled) return
       setPerm(readNotificationPermission())
       setIosGuide(shouldShowIosHomeScreenPushGuide())
+      setAndroid(isAndroidDevice())
       setIsOwner(isOwnerPushDevice())
       setPushOn(getNotificationPrefs().browserPush)
       setHasSub(Boolean(sub))
@@ -232,6 +239,7 @@ export default function NotificationsSettings() {
 
       {/* Back-office Home Screen app (required on iPhone/iPad, recommended on Android) */}
       <BackofficeAppInstall />
+      {android ? <ChromeAlwaysAllowTip /> : null}
 
       {/* Isolation + multi-device */}
       <div className="rounded-3xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-white/5">

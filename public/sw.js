@@ -693,7 +693,7 @@ self.addEventListener('push', (event) => {
           // Android: buzz like a message alert (stronger for owner / meeting alerts).
           vibrate: [200, 100, 200, 100, 300], // strong buzz for all types
           actions: [
-            { action: 'open', title: payload.type === 'meeting_alert' ? 'Open meeting' : 'Open card' },
+            { action: 'open', title: ownerAlert ? 'View details' : 'View card' },
             { action: 'dismiss', title: 'Dismiss' },
           ],
         })
