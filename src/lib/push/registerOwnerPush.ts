@@ -135,6 +135,17 @@ function persistVapidPublicKey(publicKey: string) {
   }
 }
 
+/** The server answers 200 with `skipped: true` when this user is not the card's direct owner. */
+async function savedOnServer(res: Response): Promise<boolean> {
+  if (!res.ok) return false
+  try {
+    const json = (await res.json()) as { data?: { skipped?: boolean; subscribed?: boolean } }
+    return json?.data?.skipped !== true && json?.data?.subscribed !== false
+  } catch {
+    return true
+  }
+}
+
 async function postOwnerSubscribe(
   profileId: string,
   token: string,
@@ -165,7 +176,7 @@ async function postOwnerSubscribe(
         },
         body: JSON.stringify(body),
       })
-      if (proxied.ok) return true
+      if (proxied.ok) return savedOnServer(proxied)
     } catch {
       /* fall through / retry */
     }
@@ -189,7 +200,7 @@ async function postOwnerSubscribe(
         platform: body.platform,
       }),
     })
-    return res.ok
+    return savedOnServer(res)
   } catch {
     return false
   }

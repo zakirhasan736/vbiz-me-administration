@@ -1,14 +1,19 @@
 'use client'
 
+import {
+  activateDashboardPush,
+  deactivateDashboardPush,
+  getNotificationPrefs,
+  NOTIFICATIONS_EVENT,
+} from '@/lib/notifications'
+import { readNotificationPermission, shouldShowIosHomeScreenPushGuide } from '@/lib/push/iosPushGuidance'
+import { directlyOwnedIds, sendOwnerTestPush } from '@/lib/push/registerOwnerPush'
+import { getReadyRegistration, isOwnerPushDevice, pausePushForWorker } from '@/profile-app/lib/pushNotifications'
 import { useAuth } from '@/providers/AuthProvider'
 import { useGetProfilesQuery } from '@/redux/features/profiles/profiles.api'
-import { readNotificationPermission, shouldShowIosHomeScreenPushGuide, isIosDevice } from '@/lib/push/iosPushGuidance'
-import { directlyOwnedIds, registerOwnerPushForCurrentUser, sendOwnerTestPush } from '@/lib/push/registerOwnerPush'
-import { getReadyRegistration, pausePushForWorker, isOwnerPushDevice } from '@/profile-app/lib/pushNotifications'
-import { saveNotificationPrefs, getNotificationPrefs, NOTIFICATIONS_EVENT } from '@/lib/notifications'
-import { Bell, Smartphone, Monitor, CheckCircle2, AlertTriangle, X, Home, Shield } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
 import { cn } from '@/utils/cn'
+import { AlertTriangle, Bell, CheckCircle2, Home, Monitor, Shield, Smartphone } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
 
 export default function NotificationsSettings() {
   const { user } = useAuth()
@@ -24,16 +29,25 @@ export default function NotificationsSettings() {
   const [busy, setBusy] = useState(false)
   const [testResult, setTestResult] = useState<string | null>(null)
   const [iosGuide, setIosGuide] = useState(false)
+  const [pushOn, setPushOn] = useState(true)
+  const [confirmOff, setConfirmOff] = useState(false)
 
   useEffect(() => {
-    setPerm(readNotificationPermission())
-    setIosGuide(shouldShowIosHomeScreenPushGuide())
-    setIsOwner(isOwnerPushDevice())
-    ;(async () => {
+    let cancelled = false
+    // Device checks are browser-only; read them after mount (async, so no render cascade).
+    void (async () => {
       const reg = await getReadyRegistration()
       const sub = await reg?.pushManager.getSubscription()
+      if (cancelled) return
+      setPerm(readNotificationPermission())
+      setIosGuide(shouldShowIosHomeScreenPushGuide())
+      setIsOwner(isOwnerPushDevice())
+      setPushOn(getNotificationPrefs().browserPush)
       setHasSub(Boolean(sub))
     })()
+    return () => {
+      cancelled = true
+    }
   }, [])
 
   const refresh = async () => {
@@ -42,6 +56,7 @@ export default function NotificationsSettings() {
     const sub = await reg?.pushManager.getSubscription()
     setHasSub(Boolean(sub))
     setIsOwner(isOwnerPushDevice())
+    setPushOn(getNotificationPrefs().browserPush)
     window.dispatchEvent(new Event(NOTIFICATIONS_EVENT))
   }
 
@@ -49,12 +64,10 @@ export default function NotificationsSettings() {
     setBusy(true)
     setTestResult(null)
     try {
-      const result = await Notification.requestPermission()
-      if (result === 'granted') {
-        saveNotificationPrefs({ browserPush: true })
-        await registerOwnerPushForCurrentUser()
-        await refresh()
-      }
+      // Same path as the bell: saves the preference, asks for permission if needed, clears the
+      // worker pause and registers this device for owner alerts.
+      await activateDashboardPush()
+      await refresh()
     } finally {
       setBusy(false)
     }
@@ -63,7 +76,7 @@ export default function NotificationsSettings() {
   const handleUnsubscribe = async () => {
     setBusy(true)
     try {
-      saveNotificationPrefs({ browserPush: false })
+      await deactivateDashboardPush()
       await pausePushForWorker()
       const reg = await getReadyRegistration()
       const sub = await reg?.pushManager.getSubscription()
@@ -71,6 +84,7 @@ export default function NotificationsSettings() {
       await refresh()
     } finally {
       setBusy(false)
+      setConfirmOff(false)
     }
   }
 
@@ -82,7 +96,14 @@ export default function NotificationsSettings() {
     setBusy(false)
   }
 
-  const status = perm === 'granted' && hasSub && isOwner ? 'ready' : perm === 'denied' ? 'blocked' : 'needs-action'
+  const status =
+    perm === 'granted' && pushOn && hasSub && isOwner
+      ? 'ready'
+      : perm === 'denied'
+        ? 'blocked'
+        : perm === 'unsupported'
+          ? 'unsupported'
+          : 'needs-action'
 
   return (
     <div className="mx-auto max-w-2xl space-y-6 p-4 pb-20">
@@ -97,53 +118,73 @@ export default function NotificationsSettings() {
       </div>
 
       {/* Status card */}
-      <div className={cn(
-        'rounded-3xl border p-5',
-        status === 'ready' ? 'border-emerald-200 bg-emerald-50 dark:border-emerald-500/30 dark:bg-emerald-500/10' :
-        status === 'blocked' ? 'border-red-200 bg-red-50 dark:border-red-500/30 dark:bg-red-500/10' :
-        'border-amber-200 bg-amber-50 dark:border-amber-500/30 dark:bg-amber-500/10'
-      )}>
+      <div
+        className={cn(
+          'rounded-3xl border p-5',
+          status === 'ready'
+            ? 'border-emerald-200 bg-emerald-50 dark:border-emerald-500/30 dark:bg-emerald-500/10'
+            : status === 'blocked'
+              ? 'border-red-200 bg-red-50 dark:border-red-500/30 dark:bg-red-500/10'
+              : 'border-amber-200 bg-amber-50 dark:border-amber-500/30 dark:bg-amber-500/10'
+        )}
+      >
         <div className="flex items-start gap-3">
-          {status === 'ready' ? <CheckCircle2 className="mt-0.5 h-5 w-5 text-emerald-600" /> :
-           status === 'blocked' ? <AlertTriangle className="mt-0.5 h-5 w-5 text-red-600" /> :
-           <AlertTriangle className="mt-0.5 h-5 w-5 text-amber-600" />}
+          {status === 'ready' ? (
+            <CheckCircle2 className="mt-0.5 h-5 w-5 text-emerald-600" />
+          ) : status === 'blocked' ? (
+            <AlertTriangle className="mt-0.5 h-5 w-5 text-red-600" />
+          ) : (
+            <AlertTriangle className="mt-0.5 h-5 w-5 text-amber-600" />
+          )}
           <div>
             <p className="font-black text-slate-900 dark:text-white">
-              {status === 'ready' ? 'This device is ready' :
-               status === 'blocked' ? 'Notifications blocked' :
-               iosGuide ? 'Add to Home Screen first' : 'Allow notifications'}
+              {status === 'ready'
+                ? 'This device is ready'
+                : status === 'blocked'
+                  ? 'Notifications blocked'
+                  : status === 'unsupported'
+                    ? 'This browser can’t show notifications'
+                    : iosGuide
+                      ? 'Add to Home Screen first'
+                      : perm === 'granted'
+                        ? 'Alerts are off on this device'
+                        : 'Allow notifications'}
             </p>
             <p className="mt-1 text-sm font-medium text-slate-600 dark:text-slate-300">
               {status === 'ready'
                 ? `Receiving owner alerts for ${ownedIds.length} card${ownedIds.length === 1 ? '' : 's'}. Shows on lock screen even when the app is closed.`
                 : status === 'blocked'
-                ? 'Open browser/site settings → Notifications → Allow for vBiz Me, then return here.'
-                : iosGuide
-                ? 'On iPhone/iPad, Web Push only works after you add vBiz Me to the Home Screen and open it from the icon.'
-                : 'Tap Allow so owner alerts (viewer return, contact saved, 1-on-1, notes) reach your lock screen.'}
+                  ? 'Open browser/site settings → Notifications → Allow for vBiz Me, then return here.'
+                  : status === 'unsupported'
+                    ? 'Open vBiz Me in Chrome, Edge, Safari or Firefox (on iPhone, from the Home Screen icon) to get alerts.'
+                    : perm === 'granted'
+                      ? 'Notifications are allowed in your browser, but this device is not receiving vBiz Me alerts. Turn them back on below.'
+                      : iosGuide
+                        ? 'On iPhone/iPad, Web Push only works after you add vBiz Me to the Home Screen and open it from the icon.'
+                        : 'Tap Allow so owner alerts (viewer return, contact saved, 1-on-1, notes) reach your lock screen.'}
             </p>
           </div>
         </div>
 
         <div className="mt-4 flex flex-wrap gap-2">
-          {perm !== 'granted' && !iosGuide && (
+          {status === 'needs-action' && !iosGuide && (
             <button
               type="button"
               disabled={busy}
               onClick={() => void handleAllow()}
               className="rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-black text-white hover:bg-amber-600 disabled:opacity-60"
             >
-              {busy ? 'Working…' : 'Allow notifications'}
+              {busy ? 'Working…' : perm === 'granted' ? 'Turn alerts back on' : 'Allow notifications'}
             </button>
           )}
-          {perm === 'granted' && (
+          {status === 'ready' && !confirmOff && (
             <button
               type="button"
               disabled={busy}
-              onClick={() => void handleUnsubscribe()}
+              onClick={() => setConfirmOff(true)}
               className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-200"
             >
-              Unsubscribe this device
+              Turn off on this device
             </button>
           )}
           {status === 'ready' && (
@@ -157,6 +198,34 @@ export default function NotificationsSettings() {
             </button>
           )}
         </div>
+        {confirmOff && (
+          <div className="mt-3 rounded-2xl border border-slate-200 bg-white p-3 dark:border-white/10 dark:bg-white/5">
+            <p className="text-sm font-bold text-slate-800 dark:text-slate-100">
+              Turn off all vBiz Me alerts on this device?
+            </p>
+            <p className="mt-1 text-xs font-medium text-slate-500 dark:text-slate-400">
+              This stops your owner alerts and updates from cards you follow on this browser. Your other devices keep
+              getting alerts. You can turn them back on here anytime.
+            </p>
+            <div className="mt-2 flex gap-2">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void handleUnsubscribe()}
+                className="rounded-xl bg-slate-900 px-3 py-2 text-xs font-black text-white disabled:opacity-60 dark:bg-white dark:text-slate-900"
+              >
+                {busy ? 'Turning off…' : 'Turn off'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmOff(false)}
+                className="rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold text-slate-700 dark:border-white/10 dark:text-slate-200"
+              >
+                Keep alerts on
+              </button>
+            </div>
+          </div>
+        )}
         {testResult && <p className="mt-3 text-xs font-semibold text-slate-600 dark:text-slate-300">{testResult}</p>}
       </div>
 
@@ -169,11 +238,15 @@ export default function NotificationsSettings() {
           </div>
           <ol className="list-decimal space-y-2 pl-5 text-sm font-medium text-slate-600 dark:text-slate-300">
             <li>In Safari, tap the Share button (square with arrow).</li>
-            <li>Tap <strong>Add to Home Screen</strong>, then Add.</li>
+            <li>
+              Tap <strong>Add to Home Screen</strong>, then Add.
+            </li>
             <li>Open vBiz Me from the new Home Screen icon and sign in.</li>
             <li>Come back here and tap Allow when asked.</li>
           </ol>
-          <p className="mt-3 text-xs text-slate-500">Android can also Add to Home Screen for better reliability, but it is not required.</p>
+          <p className="mt-3 text-xs text-slate-500">
+            Android can also Add to Home Screen for better reliability, but it is not required.
+          </p>
         </div>
       )}
 
@@ -184,12 +257,17 @@ export default function NotificationsSettings() {
           <h2 className="font-black text-slate-900 dark:text-white">Your cards only</h2>
         </div>
         <p className="text-sm font-medium text-slate-600 dark:text-slate-300">
-          This device receives owner alerts only for cards you personally own ({ownedIds.length} card{ownedIds.length === 1 ? '' : 's'}).
-          Corporate parents do not get member-card alerts, and members do not get parent-card alerts.
+          This device receives owner alerts only for cards you personally own ({ownedIds.length} card
+          {ownedIds.length === 1 ? '' : 's'}). Corporate parents do not get member-card alerts, and members do not get
+          parent-card alerts.
         </p>
         <div className="mt-4 flex items-center gap-4 text-xs font-semibold text-slate-500">
-          <span className="inline-flex items-center gap-1"><Smartphone className="h-3.5 w-3.5" /> Mobile</span>
-          <span className="inline-flex items-center gap-1"><Monitor className="h-3.5 w-3.5" /> Desktop</span>
+          <span className="inline-flex items-center gap-1">
+            <Smartphone className="h-3.5 w-3.5" /> Mobile
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <Monitor className="h-3.5 w-3.5" /> Desktop
+          </span>
           <span>Each device has its own subscription. Allow on every phone/tablet/computer you use.</span>
         </div>
       </div>
@@ -206,7 +284,8 @@ export default function NotificationsSettings() {
           <li>• Other operational owner events</li>
         </ul>
         <p className="mt-3 text-xs text-slate-500">
-          All sent with urgency: high so they appear on the lock screen and over other apps. Customer public-card follows are separate and controlled by the visitor.
+          All sent with urgency: high so they appear on the lock screen and over other apps. Customer public-card
+          follows are separate and controlled by the visitor.
         </p>
       </div>
     </div>

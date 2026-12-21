@@ -3,16 +3,18 @@
 import { ModalPortal } from '@/components/ModalPortal'
 import { useAppDispatch } from '@/hooks/redux'
 import {
+  activateDashboardPush,
   clearDashboardPushPromptSession,
   DASHBOARD_PUSH_PROMPT_EVENT,
+  deactivateDashboardPush,
   deleteNotification,
   dismissAnnouncementEverywhere,
   ensureNotificationPermission,
+  getNotificationPrefs,
   listNotifications,
   markAllNotificationsRead,
   markNotificationRead,
   NOTIFICATIONS_EVENT,
-  saveNotificationPrefs,
   syncAppBadge,
   type AppNotification,
   type NotificationAudience,
@@ -129,6 +131,15 @@ function getServerNotificationPermissionSnapshot(): NotificationPermission | 'un
   return 'unsupported'
 }
 
+/** Push turned on in vBiz Me for this device (separate from the browser permission). */
+function getBrowserPushOnSnapshot(): boolean {
+  return getNotificationPrefs().browserPush
+}
+
+function getServerBrowserPushOnSnapshot(): boolean {
+  return true
+}
+
 export function NotificationCenter({ audience, topic, title = 'Your Alerts', className }: NotificationCenterProps) {
   const router = useRouter()
   const dispatch = useAppDispatch()
@@ -174,6 +185,41 @@ export function NotificationCenter({ audience, topic, title = 'Your Alerts', cla
     getNotificationPermissionSnapshot,
     getServerNotificationPermissionSnapshot
   )
+  const browserPushOn = useSyncExternalStore(
+    subscribeToNotificationPermission,
+    getBrowserPushOnSnapshot,
+    getServerBrowserPushOnSnapshot
+  )
+  const [confirmPushOff, setConfirmPushOff] = useState(false)
+  const [pushBusy, setPushBusy] = useState(false)
+
+  const turnPushBackOn = async () => {
+    setPushBusy(true)
+    try {
+      // Saves the preference, clears the worker pause and re-registers this device's owner push.
+      await activateDashboardPush()
+    } finally {
+      setPushBusy(false)
+      window.dispatchEvent(new Event(NOTIFICATIONS_EVENT))
+    }
+  }
+
+  const turnPushOff = async () => {
+    setPushBusy(true)
+    try {
+      await deactivateDashboardPush()
+      await pausePushForWorker()
+      const registration = await getReadyRegistration()
+      const sub = await registration?.pushManager.getSubscription()
+      await sub?.unsubscribe()
+    } catch {
+      /* best effort */
+    } finally {
+      setPushBusy(false)
+      setConfirmPushOff(false)
+      window.dispatchEvent(new Event(NOTIFICATIONS_EVENT))
+    }
+  }
 
   const placeDropdown = () => {
     if (!btnRef.current || typeof window === 'undefined') return
@@ -309,31 +355,65 @@ export function NotificationCenter({ audience, topic, title = 'Your Alerts', cla
               </button>
             ) : null}
 
-            {perm === 'granted' && (
+            {perm === 'granted' && !browserPushOn ? (
+              // Allowed in the browser but switched off in vBiz Me (e.g. an earlier "Unsubscribe"):
+              // before, nothing here could turn it back on and the device silently got no alerts.
               <button
                 type="button"
-                onClick={async () => {
-                  saveNotificationPrefs({ browserPush: false })
-                  await pausePushForWorker()
-                  try {
-                    const registration = await getReadyRegistration()
-                    const sub = await registration?.pushManager.getSubscription()
-                    await sub?.unsubscribe()
-                  } catch {
-                    /* best effort */
-                  }
-                  window.dispatchEvent(new Event(NOTIFICATIONS_EVENT))
-                }}
-                className="mb-3 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-left dark:border-white/10 dark:bg-white/5"
+                disabled={pushBusy}
+                onClick={() => void turnPushBackOn()}
+                className="mb-3 w-full rounded-xl border border-amber-200/70 bg-amber-50 px-3 py-2.5 text-left disabled:opacity-60 dark:border-amber-500/20 dark:bg-amber-500/10"
               >
-                <p className="text-[11px] font-black tracking-wider text-slate-700 uppercase dark:text-slate-200">
-                  Unsubscribe push
+                <p className="text-[11px] font-black tracking-wider text-amber-700 uppercase dark:text-amber-300">
+                  {pushBusy ? 'Turning alerts on…' : 'Alerts are off on this device — turn back on'}
                 </p>
-                <p className="mt-0.5 text-[10px] font-semibold text-slate-500 dark:text-slate-400">
-                  Stop owner push alerts on this device. You can Allow again anytime.
+                <p className="mt-0.5 text-[10px] font-semibold text-amber-600/90 dark:text-amber-200/80">
+                  Get owner alerts (viewer return, contact saved, 1-on-1, notes, wishes) on this device again.
                 </p>
               </button>
-            )}
+            ) : null}
+
+            {perm === 'granted' && browserPushOn ? (
+              confirmPushOff ? (
+                <div className="mb-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 dark:border-white/10 dark:bg-white/5">
+                  <p className="text-[11px] font-bold text-slate-700 dark:text-slate-200">
+                    Turn off all vBiz Me alerts on this device?
+                  </p>
+                  <p className="mt-0.5 text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                    This stops your owner alerts and updates from cards you follow on this browser. Your other devices
+                    keep getting alerts.
+                  </p>
+                  <div className="mt-2 flex gap-2">
+                    <button
+                      type="button"
+                      disabled={pushBusy}
+                      onClick={() => void turnPushOff()}
+                      className="rounded-lg bg-slate-900 px-2.5 py-1 text-[10px] font-black tracking-wider text-white uppercase disabled:opacity-60 dark:bg-white dark:text-slate-900"
+                    >
+                      {pushBusy ? 'Turning off…' : 'Turn off'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmPushOff(false)}
+                      className="rounded-lg border border-slate-200 px-2.5 py-1 text-[10px] font-black tracking-wider text-slate-600 uppercase dark:border-white/10 dark:text-slate-300"
+                    >
+                      Keep alerts on
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <p className="mb-3 text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                  Alerts are on for this device.{' '}
+                  <button
+                    type="button"
+                    onClick={() => setConfirmPushOff(true)}
+                    className="font-bold underline underline-offset-2 hover:text-slate-700 dark:hover:text-slate-200"
+                  >
+                    Turn off on this device
+                  </button>
+                </p>
+              )
+            ) : null}
 
             <div className="max-h-[min(20rem,calc(100dvh-11rem))] space-y-2.5 overflow-y-auto">
               {items.length === 0 ? (
