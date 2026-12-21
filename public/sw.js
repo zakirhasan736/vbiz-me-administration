@@ -264,7 +264,8 @@ function buildNotificationCopy(payload) {
     }
     const slugPath = `vCard/${String(payload.slug).trim()}${hash}`
     displayLink = isLocalDevHost() ? `${PUBLIC_CARD_HOST}/${slugPath}` : `${self.location.host}/${slugPath}`
-    openHint = `Open card · ${displayLink}`
+    // No address on the lock screen (Chrome Android's spam check reads the body); say whose card.
+    openHint = `Tap to open ${name}'s vBiz Me card`
   }
 
   const body = `${detail}\n${openHint}`
@@ -619,7 +620,10 @@ self.addEventListener('push', (event) => {
       const ownerAlert = OWNER_PUSH_TYPES.has(String(payload.type || ''))
       const tagBase = `vbiz-${payload.slug || payload.profileId || 'general'}-${payload.type || 'update'}`
       // Same event replaces itself. A different lead (different event id) stays as its own alert.
-      const tag = payload.eventId ? `${tagBase}-${payload.eventId}` : tagBase
+      // Owner alerts without an event id get a unique tag: with a shared tag a second alert silently
+      // replaced the first on iPhone/Mac Safari (which use the options without `renotify`), so
+      // repeat visits, contact saves and wishes never sounded or showed on the lock screen.
+      const tag = payload.eventId ? `${tagBase}-${payload.eventId}` : ownerAlert ? `${tagBase}-${Date.now()}` : tagBase
 
       // Nothing before showNotification may stop it: iOS/Chrome treat a push that shows no
       // notification as abuse and can revoke the subscription.
