@@ -14,6 +14,9 @@ vi.mock('@/lib/push/iosPushGuidance', () => ({
   readNotificationPermission: () => 'granted',
   shouldShowIosHomeScreenPushGuide: () => false,
   isIosDevice: () => false,
+  isIosChrome: () => false,
+  isAndroidDevice: () => false,
+  isDesktopSafari: () => false,
 }))
 vi.mock('@/profile-app/lib/pushNotifications', () => ({
   isOwnerPushDevice: () => state.owner,
