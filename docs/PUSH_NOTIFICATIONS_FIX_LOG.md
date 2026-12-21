@@ -1,0 +1,196 @@
+# Push, email and text notifications — fix log
+
+**Period:** 2026-12-21  
+**Repos:** `vbiz-me-administration` (app, back office, public card, service worker) and `vbiz-me-backend` (API)  
+**Status:** every pull request below is merged and deployed.
+
+This log explains what was wrong with notifications, why, what was changed (files and pull requests), and how the
+system works now. Related docs: [`NOTIFICATION_IDENTITY_MATRIX.md`](./NOTIFICATION_IDENTITY_MATRIX.md) (who receives
+what) and [`PUSH_DEPLOY_CHECKLIST.md`](./PUSH_DEPLOY_CHECKLIST.md) (VAPID keys and deploy).
+
+---
+
+## 1. Summary
+
+Card owners were not reliably getting push alerts, especially on the lock screen. There was not one single bug but
+several, on different devices:
+
+| # | Problem the owner saw | Root cause | Fixed in |
+|---|---|---|---|
+| 1 | iPhone/Mac: a second alert (another visitor, another save, a wish) never appeared or made a sound | All alerts of the same type for a card shared one notification **tag**, so Safari silently replaced the earlier one | admin #65 |
+| 2 | iPhone owners got no owner alerts at all | Owners had added their **public card** to the Home Screen. On iPhone each Home Screen app has its own storage and push subscription, so that icon only ever registered as a customer (follower) | admin #64, #69, #70, #71, #72; backend #51 |
+| 3 | iPhone: tapping Allow on first login sometimes did nothing | The back office asked for permission automatically on load. iPhone only shows the prompt from a tap and can answer "denied" otherwise | admin #68 |
+| 4 | Alerts stopped on a device for good | The bell's "Unsubscribe push" button turned alerts off with no way to turn them back on (dead end); the new settings screen repeated it | admin #62 |
+| 5 | Android Chrome showed "Possible spam" instead of the alert | Chrome's on-device spam check reads the alert text. Alerts quoted customers' free text, emails, phone numbers and links | backend #46, #48, #50, #47; admin #63, #65, #70 |
+| 6 | Two alerts for one contact save, and the wrong name | The form save and the contact-file download each sent a push | backend #47 |
+| 7 | Emails looked like they came from Zoho | No sender name, no branding | backend #49 |
+| 8 | Too many texts | Texts went out for many event types | backend #52 |
+| 9 | Owners could not pick which alerts they get | No per-channel setting | backend #53, admin #74 |
+
+---
+
+## 2. Fixes in detail
+
+### 2.1 Alerts silently replacing each other (lock screen) — admin #65
+
+- **File:** `public/sw.js` (push handler).
+- **Before:** `tag = vbiz-{card}-{type}` when the backend sent no `eventId`. Safari (iPhone and Mac) uses the
+  notification options without `renotify`, so a new alert with the same tag replaced the old one **without sound or
+  banner**.
+- **After:** owner alerts without an event id are tagged by a hash of their title + body
+  (`textHash(...)`). An identical copy delivered twice still collapses; a different alert always shows on its own.
+- **Test:** `src/lib/push/serviceWorker.push.test.ts` ("keeps different owner alerts … as separate notifications").
+
+### 2.2 iPhone: the Back Office must be its own Home Screen app — admin #64, #69, #70, #71, #72; backend #51
+
+- **Why:** iPhone allows web push only from a Home Screen web app, and every Home Screen icon is isolated. An owner
+  who installed their public card (`/vCard/{slug}`) got customer alerts there, never owner alerts.
+- **What changed:**
+  - `src/components/BackofficeAppInstall.tsx` — install steps per platform (iPhone Safari/Chrome, Android one-tap
+    Install, Mac Safari "Add to Dock"), plus "your public card's icon is for customers".
+  - `src/components/BackofficeInstallNudge.tsx` — pop-up 20 s after the back office opens (after the Allow pop-up).
+    iPhone: a permanent banner "Alerts are off on this iPhone…" and the pop-up returns every 5 minutes until
+    installed. Android: at most once a day.
+  - `src/profile-app/components/SaveCardPwaModal.tsx` — a signed-in owner viewing their own card is told that icon
+    is for customers, with a link to alert setup.
+  - `src/app/backoffice.webmanifest/route.ts`, `src/lib/pwa/backofficeManifest.ts` — the installed app is named
+    **"Backoffice - {card name}"**.
+  - `src/app/backoffice-icon/[size]/route.ts`, `src/lib/pwa/renderPublicCardIcon.tsx` (`renderProfilePhotoIcon`) — the
+    app icon is the **back-office profile photo**, then the card photo, then the vBiz Me logo. Photo URLs are
+    fetched only over https from our media hosts, never localhost/IPs, redirects refused.
+  - `src/components/BackofficeAppIdentity.tsx` — points the manifest, `apple-touch-icon` and
+    `apple-mobile-web-app-title` at the owner's own card.
+  - backend `src/services/profile.service.ts`, `src/zodValidation/profile.zod.ts` — `GET /profiles?scope=owned`
+    returns only the user's own cards (admins otherwise list every card, so the owner's card was not found and the
+    logo stayed).
+- **Note:** iPhone saves the icon and name at "Add to Home Screen" time. Owners who installed earlier should remove
+  and re-add the icon (then sign in and tap Allow again).
+
+### 2.3 iPhone permission only from a tap — admin #68
+
+- **File:** `src/components/DashboardPushPrompt.tsx`.
+- **Before:** on load the pop-up opened and immediately called `Notification.requestPermission()`.
+- **After:** on iOS the pop-up waits for the **Allow notifications** tap, which asks Safari directly. Android and
+  desktop unchanged.
+- **Test:** `src/components/DashboardPushPrompt.test.tsx`.
+
+### 2.4 No more "alerts off forever" dead end — admin #62
+
+- **Files:** `src/components/NotificationCenter.tsx` (bell), `src/components/NotificationsSettings.tsx`
+  (Settings → Notifications), `src/lib/push/registerOwnerPush.ts`.
+- **Before:** "Unsubscribe push" in the bell turned everything off on that device, and once the browser permission was
+  granted there was no button to turn it back on. A device also counted as registered when the server had skipped it.
+- **After:** "Alerts are off on this device — turn back on" button; "Turn off on this device" asks for confirmation
+  first; registration only counts when the server saved the device (`savedOnServer`). The settings screen got the same
+  states plus an "unsupported browser" state.
+- **Tests:** `NotificationCenter.test.tsx`, `NotificationsSettings.test.tsx`.
+
+### 2.5 Chrome Android "Possible spam" — backend #46, #47, #48, #50; admin #63, #65, #70
+
+Chrome on Android runs an on-device model over each alert's **title, body and button text** and may show
+"Possible spam" first. A website cannot switch this off; the per-phone switch is **"Always allow"** on the warning.
+
+- **Copy rules now applied to every alert type** (`src/utils/pushRecipientCopy.ts`, `src/utils/savedContactPush.ts`):
+  who it is from + which card + one short action. **Never** quoted free text, email addresses, phone numbers, links
+  or URLs in a push title, body or button. Full details stay in the inbox, email and back office.
+- **Backend changes:** 1-on-1 request (`oneOnOne.service.ts`): "1-on-1 request on {card}" / "{name} sent a 1-on-1
+  request through your vBiz Me card…"; visitor note (`publicCard.service.ts`); wish to lead
+  (`crmReminder.service.ts`, link moved from text to the push URL); wish delivered, CRM notes, note replies
+  (`profile.service.ts`), fallbacks.
+- **Service worker (`public/sw.js`):** no `Open · /dashboard/…` or `vbizme.com/vCard/…` line; button text
+  "View details" / "View card".
+- **In-app help:** `ChromeAlwaysAllowTip` (in `BackofficeInstallNudge.tsx`) in the Android pop-up and in
+  Settings → Notifications.
+
+### 2.6 One alert per contact save, with the saver's name — backend #47
+
+- **File:** `src/services/publicCard.service.ts`, new `src/utils/savedContactPush.ts`.
+- **Before:** the Save Contact form and the .vcf download each pushed ("Jane … interacted with Michaelangelo" and
+  "An anonymous visitor downloaded…").
+- **After:** the download alert waits 4 s and is skipped when the same visitor (`guestId`) saved the form in the last
+  10 minutes. Copy: "Jane Doe saved your contact" / "New lead: Jane Doe" / "Someone saved your contact".
+- **Test:** `src/test/savedContactPush.test.ts`.
+
+### 2.7 Branded emails — backend #49
+
+- **Files:** `src/utils/emailBranding.ts`, `src/services/cardEmailBranding.service.ts`, `src/utils/auth.utils.ts`
+  (`sendEmail`), plus owner/customer/1-on-1/meeting email senders.
+- Sender name **"vBiz Me"** (owner alerts) or **"{card name} via vBiz Me"** (emails to customers). Every email starts
+  with the vBiz Me logo, then the card's photo and name. Optional env `MAIL_FROM_NAME`, `MAIL_FROM_ADDRESS` (must be a
+  verified Zoho alias of `ZOHO_EMAIL_USER`).
+
+### 2.8 Text (SMS) rules — backend #52
+
+Texts go out **only** for:
+
+| Topic | Who gets the text |
+|---|---|
+| 1-on-1 | Request → owner · times proposed → customer · confirmed → owner · moved/cancelled → customer |
+| Wish & Outreach | The person the wish is for, at the send time |
+| Returning customer | Owner, once per person per day, only if they saved the contact on an earlier day |
+
+Removed: texts for contact saves/leads, notes, "wish delivered", wish scheduled/moved notices, schedule booked and
+schedule reminders. Every event is emailed (name-only and anonymous saves now too).
+Files: `publicCard.service.ts`, `crmReminder.service.ts`, `crmEvent.service.ts`, `meeting.service.ts`,
+`src/utils/returningSavedGuest.ts` (`returningGuestShouldText`).
+
+### 2.9 Owners choose their channels — backend #53, admin #74
+
+- **Backend:** `User.alertEmail`, `alertSms`, `alertPush` (default on), migration
+  `prisma/migrations/20261221180000_owner_alert_switches`; `GET/PATCH /auth/alert-preferences`;
+  `src/services/ownerAlertPrefs.service.ts`. Checks in `sms.service.ts` (no SMS credit used when off),
+  `push.service.ts` (test alert still goes), `exactOwnerNotify.service.ts`, `oneOnOne.service.ts`,
+  `meeting.service.ts`.
+- **App:** Settings → Notifications → **How you get alerts** (`src/components/settings/AlertChannelSwitches.tsx`,
+  `src/redux/features/alertPrefs/alertPrefs.api.ts`).
+- Never affected: sign-in codes, password and billing emails, messages to customers, the in-app bell.
+
+### 2.10 Related improvements in the same period
+
+- admin #66 — live countdowns (1-on-1 requests and confirmed meetings, schedules, announcements) and a required
+  "I confirm this sends at {time} {zone}" tick before scheduling a wish (`src/components/LiveCountdown.tsx`,
+  `CreateCrmEventModal.tsx`). Wish delivery is exact to the second (`crmWishScheduler.ts`, unchanged).
+- admin #67, #73 — Card Settings colors for the My Info popup and the Notes popup (light and dark).
+
+---
+
+## 3. How it works now
+
+- **Two audiences, never mixed.** Owner alerts (contact saves, returning customers, notes, 1-on-1, wishes,
+  schedules, test) go only to devices registered from the **back office** by the card's direct owner. Customer alerts
+  (card updates, announcements) go only to devices that tapped Allow **on that card**. If an owner also follows a card
+  on the same phone, the phone stays registered as the owner's.
+- **Delivery.** Web Push with VAPID; every push is sent with `urgency: high`. The service worker always shows a
+  notification (falling back to simpler options if a browser rejects the full set), keeps owner alerts on screen until
+  dismissed where supported, and vibrates on Android. Each phone gets each alert once.
+- **Devices.** Computer and Android: works in the browser after Allow (installing is optional). iPhone/iPad
+  (iOS 16.4+): only from the **Backoffice** Home Screen app.
+- **Channels.** Push + email for every owner alert, the bell for everything, texts only for the three topics in 2.8,
+  each channel switchable by the owner (2.9).
+
+## 4. Owner setup (what to tell clients)
+
+1. Sign in at app.vbizme.com → **Allow notifications** → Allow.
+2. iPhone: Safari → Share → **Add to Home Screen** → open **Backoffice - {card name}** → sign in → Allow.
+3. Android, if Chrome shows "Possible spam": tap it → **Show notification** → **Always allow**. Never tap Unsubscribe.
+4. Settings → Notifications → **Send test alert**, then lock the phone.
+5. Phone settings: iPhone Settings → Notifications → Backoffice (Lock Screen, Banners); Android Settings → Apps →
+   Chrome → Notifications → app.vbizme.com ("Pop on screen").
+
+## 5. Test checklist after a deploy
+
+- [ ] Test alert reaches a locked iPhone (Home Screen app), an Android phone (Chrome, not installed) and a computer.
+- [ ] Save a contact from another phone: exactly **one** owner alert with the saver's name, plus an email.
+- [ ] Two different saves in a row: **two** alerts, both with sound (iPhone).
+- [ ] 1-on-1 request → owner push + email + text; propose → customer email + text; confirm → owner push + email + text.
+- [ ] Switch Text messages off in Settings → Notifications → no owner texts; back on → texts resume.
+- [ ] Android: no "Possible spam" after "Always allow".
+
+## 6. Rules for future changes
+
+- Push text: who + which card + one short action. No quoted user text, emails, phones, links or URLs. Use the helpers
+  in `pushRecipientCopy.ts` / `savedContactPush.ts`.
+- Owner alerts without a stable `eventId` must keep unique tags (see 2.1).
+- Never ask for notification permission without a user tap on iOS.
+- New owner-alert emails/texts/pushes must go through `exactOwnerNotify` / `notifyProfilePhone` / `sendToProfile` so
+  the owner's channel switches apply.
