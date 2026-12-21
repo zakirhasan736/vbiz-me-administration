@@ -3,6 +3,7 @@
 import { AccountDisabledShell } from '@/components/AccountDisabledShell'
 import { AccountStatusBanner } from '@/components/AccountStatusBanner'
 import AnnouncementBanner from '@/components/AnnouncementBanner'
+import { BackofficeAppIdentity } from '@/components/BackofficeAppIdentity'
 import { VbizBrandMark } from '@/components/brand/VbizBrandMark'
 import { DashboardPushPrompt } from '@/components/DashboardPushPrompt'
 import { NotificationCenter } from '@/components/NotificationCenter'
@@ -284,6 +285,7 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
       <AnnouncementBanner enabled={showAnnouncementBanner && !isSuspended} />
       {showOwnerStatusBanner ? <AccountStatusBanner /> : null}
       <DashboardPushPrompt />
+      <BackofficeAppIdentity />
 
       <main id="main-scroll" className="wrapper relative min-h-0 min-w-0 flex-1 overflow-x-clip py-8">
         <AccountDisabledShell locked={isSuspended}>{children}</AccountDisabledShell>
