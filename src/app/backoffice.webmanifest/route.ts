@@ -11,7 +11,8 @@
 export function GET() {
   const manifest = {
     id: '/',
-    name: 'vBiz Me',
+    // Distinct from public card apps (/vCard/{slug}/), which customers install.
+    name: 'vBiz Me Back Office',
     short_name: 'vBiz Me',
     description: 'Your vBiz Me back office: alerts for new contacts, return visits, meetings and wishes.',
     start_url: '/',
