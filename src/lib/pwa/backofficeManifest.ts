@@ -1,30 +1,43 @@
-import { buildProfilePath } from '@/lib/profileRoutes'
-
 /** The signed-in owner's card the back-office app is named after. */
 export type BackofficeOwnerCard = {
   slug: string
   ownerName: string
+  /** Back-office profile photo (account avatar). Preferred icon; the card photo is the fallback. */
+  photo?: string | null
   /** Cache-buster for the owner's photo, so a new photo replaces the old Home Screen icon. */
   iconToken?: string
 }
 
 const BRAND = 'vBiz Me'
 
-/** "Back Office - Michaelangelo" (short label under the Home Screen icon). */
-export function backofficeShortName(ownerName?: string | null): string {
-  const name = ownerName?.trim()
-  return name ? `Back Office - ${name}`.slice(0, 30) : `${BRAND} Back Office`
+/** "Backoffice - Michaelangelo": the name saved under the Home Screen icon (card name). */
+export function backofficeShortName(cardName?: string | null): string {
+  const name = cardName?.trim()
+  return name ? `Backoffice - ${name}`.slice(0, 40) : `${BRAND} Backoffice`
 }
 
-/** "vBiz Me Back Office - Michaelangelo" (install dialogs, app switcher). */
-export function backofficeAppName(ownerName?: string | null): string {
-  const name = ownerName?.trim()
-  return name ? `${BRAND} Back Office - ${name}`.slice(0, 60) : `${BRAND} Back Office`
+/** Install dialogs and the app switcher use the same name. */
+export function backofficeAppName(cardName?: string | null): string {
+  return backofficeShortName(cardName)
 }
 
-/** Same-origin card photo icon (rendered as PNG by /vCard/{slug}/icon/{size}). */
+/** Only real https photo URLs are passed on; the icon route checks the host again. */
+function cleanPhoto(photo?: string | null): string {
+  const value = photo?.trim() || ''
+  return /^https:\/\//i.test(value) && value.length <= 600 ? value : ''
+}
+
+/**
+ * Same-origin PNG icon: back-office profile photo first, then the card's photo, then the vBiz Me
+ * logo (rendered by /backoffice-icon/{size}).
+ */
 export function backofficeOwnerIcon(card: BackofficeOwnerCard, size: 192 | 512): string {
-  return `${buildProfilePath(card.slug)}/icon/${size}?v=${encodeURIComponent(card.iconToken || '0')}`
+  const params = new URLSearchParams()
+  if (card.slug) params.set('card', card.slug)
+  const photo = cleanPhoto(card.photo)
+  if (photo) params.set('photo', photo)
+  params.set('v', card.iconToken || '0')
+  return `/backoffice-icon/${size}?${params.toString()}`
 }
 
 /**
@@ -51,8 +64,8 @@ export function buildBackofficeManifest(owner?: BackofficeOwnerCard | null) {
     id: '/',
     name,
     short_name: backofficeShortName(owner?.ownerName),
-    description: owner
-      ? `${owner.ownerName}'s vBiz Me back office: alerts for new contacts, return visits, meetings and wishes.`
+    description: owner?.ownerName
+      ? `${owner.ownerName} Backoffice on vBiz Me: alerts for new contacts, return visits, meetings and wishes.`
       : 'Your vBiz Me back office: alerts for new contacts, return visits, meetings and wishes.',
     start_url: '/',
     scope: '/',

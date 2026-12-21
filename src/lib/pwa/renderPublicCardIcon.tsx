@@ -1,3 +1,4 @@
+import { isAllowedContactImageHost } from '@/app/api/save-contact-vcf/loadVcfPhoto'
 import { PublicCardApiError } from '@/lib/api/myCard/publicCardApiError'
 import { fetchCardForPublicIcon } from '@/lib/pwa/fetchCardForPublicIcon'
 import { resolvePwaAvatarCandidates, resolvePwaDisplayName } from '@/lib/pwa/resolvePublicCardPwa'
@@ -216,4 +217,31 @@ export async function renderPublicCardPwaIcon(slug: string, size: 192 | 512, ori
   if (initialsPng) return pngResponse(initialsPng, cacheControl)
 
   return solidFallback(size, degraded)
+}
+
+/**
+ * A back-office profile photo as a square PNG Home Screen icon. The URL comes from the browser,
+ * so only https images on our media hosts are fetched (never localhost or private addresses),
+ * redirects are refused, and anything that is not an image is ignored.
+ */
+export async function renderProfilePhotoIcon(photoUrl: string, size: 192 | 512): Promise<NextResponse | null> {
+  let url: URL
+  try {
+    url = new URL(photoUrl)
+  } catch {
+    return null
+  }
+  const host = url.hostname.toLowerCase()
+  if (url.protocol !== 'https:' || host === 'localhost' || /^[\d.]+$/.test(host) || host.includes(':')) return null
+  if (!isAllowedContactImageHost(host)) return null
+  try {
+    const response = await fetch(url, { headers: { Accept: 'image/*' }, redirect: 'error', cache: 'no-store' })
+    if (!response.ok) return null
+    const buffer = Buffer.from(await response.arrayBuffer())
+    if (buffer.length < 32 || buffer.length > 8_000_000 || !sniffImageContentType(buffer)) return null
+    const png = await resizeAvatarPng(buffer, size)
+    return png ? pngResponse(png) : null
+  } catch {
+    return null
+  }
 }

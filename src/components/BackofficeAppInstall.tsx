@@ -91,7 +91,7 @@ export function BackofficeAppInstall({ compact = false }: { compact?: boolean })
               <strong>Add</strong>.
             </li>
             <li>
-              Open the new <strong>Back Office</strong> icon (your photo and name) and sign in.
+              Open the new <strong>Backoffice - your card name</strong> icon (your photo) and sign in.
             </li>
             <li>
               Go to <strong>Settings → Notifications</strong> and tap <strong>Allow</strong>.
