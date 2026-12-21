@@ -251,6 +251,22 @@ go out after the deploy, use the wish page.
 
 ---
 
+## 2.15 Record audio and video in announcements — admin #79
+
+**Request:** announcements only took an uploaded GIF, video or audio file. Owners wanted the same in-browser
+recording as Wish & Outreach.
+
+**What changed:** `MediaFileUploader` has an opt-in `recordable` prop that shows Record audio and Record video
+(the Wish & Outreach recorders, `CrmAudioRecorder` and `CrmVideoRecorderModal`) under the upload box. A recording
+is uploaded like a picked file and replaces the current one. It is on for global announcements, corporate
+announcements and card notices. Upload, URL paste and GIFs work as before.
+
+**Files:** `src/components/media/MediaFileUploader.tsx`, `src/components/media/MediaFileUploader.test.tsx`,
+`src/components/admin/AdminAnnouncements.tsx`, `src/components/dashboard/corporate/CorporateControlsHub.tsx`,
+`src/components/dashboard/vcard/NoticeModal.tsx`.
+
+---
+
 ## 3. How it works now
 
 - **Two audiences, never mixed.** Owner alerts (contact saves, returning customers, notes, 1-on-1, wishes,
