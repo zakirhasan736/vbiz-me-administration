@@ -15,17 +15,17 @@ what) and [`PUSH_DEPLOY_CHECKLIST.md`](./PUSH_DEPLOY_CHECKLIST.md) (VAPID keys a
 Card owners were not reliably getting push alerts, especially on the lock screen. There was not one single bug but
 several, on different devices:
 
-| # | Problem the owner saw | Root cause | Fixed in |
-|---|---|---|---|
-| 1 | iPhone/Mac: a second alert (another visitor, another save, a wish) never appeared or made a sound | All alerts of the same type for a card shared one notification **tag**, so Safari silently replaced the earlier one | admin #65 |
-| 2 | iPhone owners got no owner alerts at all | Owners had added their **public card** to the Home Screen. On iPhone each Home Screen app has its own storage and push subscription, so that icon only ever registered as a customer (follower) | admin #64, #69, #70, #71, #72; backend #51 |
-| 3 | iPhone: tapping Allow on first login sometimes did nothing | The back office asked for permission automatically on load. iPhone only shows the prompt from a tap and can answer "denied" otherwise | admin #68 |
-| 4 | Alerts stopped on a device for good | The bell's "Unsubscribe push" button turned alerts off with no way to turn them back on (dead end); the new settings screen repeated it | admin #62 |
-| 5 | Android Chrome showed "Possible spam" instead of the alert | Chrome's on-device spam check reads the alert text. Alerts quoted customers' free text, emails, phone numbers and links | backend #46, #48, #50, #47; admin #63, #65, #70 |
-| 6 | Two alerts for one contact save, and the wrong name | The form save and the contact-file download each sent a push | backend #47 |
-| 7 | Emails looked like they came from Zoho | No sender name, no branding | backend #49 |
-| 8 | Too many texts | Texts went out for many event types | backend #52 |
-| 9 | Owners could not pick which alerts they get | No per-channel setting | backend #53, admin #74 |
+| #   | Problem the owner saw                                                                             | Root cause                                                                                                                                                                                      | Fixed in                                        |
+| --- | ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| 1   | iPhone/Mac: a second alert (another visitor, another save, a wish) never appeared or made a sound | All alerts of the same type for a card shared one notification **tag**, so Safari silently replaced the earlier one                                                                             | admin #65                                       |
+| 2   | iPhone owners got no owner alerts at all                                                          | Owners had added their **public card** to the Home Screen. On iPhone each Home Screen app has its own storage and push subscription, so that icon only ever registered as a customer (follower) | admin #64, #69, #70, #71, #72; backend #51      |
+| 3   | iPhone: tapping Allow on first login sometimes did nothing                                        | The back office asked for permission automatically on load. iPhone only shows the prompt from a tap and can answer "denied" otherwise                                                           | admin #68                                       |
+| 4   | Alerts stopped on a device for good                                                               | The bell's "Unsubscribe push" button turned alerts off with no way to turn them back on (dead end); the new settings screen repeated it                                                         | admin #62                                       |
+| 5   | Android Chrome showed "Possible spam" instead of the alert                                        | Chrome's on-device spam check reads the alert text. Alerts quoted customers' free text, emails, phone numbers and links                                                                         | backend #46, #48, #50, #47; admin #63, #65, #70 |
+| 6   | Two alerts for one contact save, and the wrong name                                               | The form save and the contact-file download each sent a push                                                                                                                                    | backend #47                                     |
+| 7   | Emails looked like they came from Zoho                                                            | No sender name, no branding                                                                                                                                                                     | backend #49                                     |
+| 8   | Too many texts                                                                                    | Texts went out for many event types                                                                                                                                                             | backend #52                                     |
+| 9   | Owners could not pick which alerts they get                                                       | No per-channel setting                                                                                                                                                                          | backend #53, admin #74                          |
 
 ---
 
@@ -123,11 +123,11 @@ Chrome on Android runs an on-device model over each alert's **title, body and bu
 
 Texts go out **only** for:
 
-| Topic | Who gets the text |
-|---|---|
-| 1-on-1 | Request → owner · times proposed → customer · confirmed → owner · moved/cancelled → customer |
-| Wish & Outreach | The person the wish is for, at the send time |
-| Returning customer | Owner, once per person per day, only if they saved the contact on an earlier day |
+| Topic              | Who gets the text                                                                            |
+| ------------------ | -------------------------------------------------------------------------------------------- |
+| 1-on-1             | Request → owner · times proposed → customer · confirmed → owner · moved/cancelled → customer |
+| Wish & Outreach    | The person the wish is for, at the send time                                                 |
+| Returning customer | Owner, once per person per day, only if they saved the contact on an earlier day             |
 
 Removed: texts for contact saves/leads, notes, "wish delivered", wish scheduled/moved notices, schedule booked and
 schedule reminders. Every event is emailed (name-only and anonymous saves now too).
