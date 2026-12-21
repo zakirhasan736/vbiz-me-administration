@@ -251,7 +251,9 @@ function buildNotificationCopy(payload) {
   let openHint = 'Tap to open'
   if (appLink) {
     displayLink = String(payload.url || '').replace(/^\//, '')
-    openHint = `Open · ${payload.url}`
+    // No raw path on the lock screen: Chrome Android's on-device spam check reads the body,
+    // and link-looking text pushes owner alerts toward "Possible spam".
+    openHint = 'Tap to open in vBiz Me'
   } else if (payload.slug) {
     let hash = ''
     try {
