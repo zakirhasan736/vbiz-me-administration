@@ -1,11 +1,21 @@
 export type RecordedMediaKind = 'audio' | 'video'
 
-const AUDIO_MIME_CANDIDATES = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'] as const
+// MP4 (H.264/AAC) first: it plays everywhere, including iPhone texts and Safari. WebM recordings
+// (Chrome's old default) would not open on many phones. Browsers without MP4 recording fall back.
+const AUDIO_MIME_CANDIDATES = [
+  'audio/mp4;codecs=mp4a.40.2',
+  'audio/mp4',
+  'audio/webm;codecs=opus',
+  'audio/webm',
+  'audio/ogg',
+] as const
 const VIDEO_MIME_CANDIDATES = [
+  'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+  'video/mp4;codecs=avc1,mp4a.40.2',
+  'video/mp4',
   'video/webm;codecs=vp9,opus',
   'video/webm;codecs=vp8,opus',
   'video/webm',
-  'video/mp4',
 ] as const
 
 export function pickAudioRecorderMimeType(): string {
