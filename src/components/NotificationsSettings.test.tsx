@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const state = vi.hoisted(() => ({ browserPush: true, hasSub: true, owner: true }))
 const calls = vi.hoisted(() => ({ activate: 0, deactivate: 0, unsubscribe: 0 }))
 
+vi.mock('@/components/settings/AlertChannelSwitches', () => ({ AlertChannelSwitches: () => null }))
 vi.mock('@/providers/AuthProvider', () => ({ useAuth: () => ({ user: { uid: 'user_1' } }) }))
 vi.mock('@/redux/features/profiles/profiles.api', () => ({
   useGetProfilesQuery: () => ({ data: { items: [{ id: 'card_1', userId: 'user_1', companyUserId: null }] } }),

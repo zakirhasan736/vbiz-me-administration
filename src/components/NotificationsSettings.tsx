@@ -2,6 +2,7 @@
 
 import { BackofficeAppInstall } from '@/components/BackofficeAppInstall'
 import { ChromeAlwaysAllowTip } from '@/components/BackofficeInstallNudge'
+import { AlertChannelSwitches } from '@/components/settings/AlertChannelSwitches'
 import {
   activateDashboardPush,
   deactivateDashboardPush,
@@ -236,6 +237,9 @@ export default function NotificationsSettings() {
         )}
         {testResult && <p className="mt-3 text-xs font-semibold text-slate-600 dark:text-slate-300">{testResult}</p>}
       </div>
+
+      {/* Email / text / push on-off switches for all owner alerts */}
+      <AlertChannelSwitches />
 
       {/* Back-office Home Screen app (required on iPhone/iPad, recommended on Android) */}
       <BackofficeAppInstall />
