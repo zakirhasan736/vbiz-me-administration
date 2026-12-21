@@ -32,6 +32,7 @@ const PRIVATE_PATHS = [
   '/settings',
   '/teamvcard',
   '/1-on-1',
+  '/wish',
 ]
 
 const AI_CRAWLERS = [
