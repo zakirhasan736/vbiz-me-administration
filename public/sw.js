@@ -264,7 +264,8 @@ function buildNotificationCopy(payload) {
     }
     const slugPath = `vCard/${String(payload.slug).trim()}${hash}`
     displayLink = isLocalDevHost() ? `${PUBLIC_CARD_HOST}/${slugPath}` : `${self.location.host}/${slugPath}`
-    openHint = `Open card · ${displayLink}`
+    // No address on the lock screen (Chrome Android's spam check reads the body); say whose card.
+    openHint = `Tap to open ${name}'s vBiz Me card`
   }
 
   const body = `${detail}\n${openHint}`
@@ -605,6 +606,13 @@ self.addEventListener('fetch', (event) => {
   }
 })
 
+/** Short stable hash for notification tags (djb2). */
+function textHash(text) {
+  let hash = 5381
+  for (let i = 0; i < text.length; i += 1) hash = ((hash << 5) + hash + text.charCodeAt(i)) | 0
+  return (hash >>> 0).toString(36)
+}
+
 self.addEventListener('push', (event) => {
   event.waitUntil(
     (async () => {
@@ -619,7 +627,15 @@ self.addEventListener('push', (event) => {
       const ownerAlert = OWNER_PUSH_TYPES.has(String(payload.type || ''))
       const tagBase = `vbiz-${payload.slug || payload.profileId || 'general'}-${payload.type || 'update'}`
       // Same event replaces itself. A different lead (different event id) stays as its own alert.
-      const tag = payload.eventId ? `${tagBase}-${payload.eventId}` : tagBase
+      // Owner alerts without an event id are keyed on their text: an identical copy delivered twice
+      // still collapses, but a different alert (another visitor, another save) gets its own tag.
+      // A shared tag let a second alert silently replace the first on iPhone/Mac Safari (which use
+      // the options without `renotify`), so repeat visits, saves and wishes never showed or sounded.
+      const tag = payload.eventId
+        ? `${tagBase}-${payload.eventId}`
+        : ownerAlert
+          ? `${tagBase}-${textHash(`${payload.title || ''}|${payload.body || ''}`)}`
+          : tagBase
 
       // Nothing before showNotification may stop it: iOS/Chrome treat a push that shows no
       // notification as abuse and can revoke the subscription.
