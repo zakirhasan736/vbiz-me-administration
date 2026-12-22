@@ -1,5 +1,6 @@
 'use client'
 
+import { FloatingAlertSetupGate } from '@/components/FloatingAlertSetupGate'
 import { RequestOneOnOneModal } from '@/components/public/RequestOneOnOneModal'
 import { isVideoUrl } from '@/lib/mediaUrl'
 import { writeContactFlowAsked } from '@/lib/push/config'
@@ -148,6 +149,10 @@ export function ProfileHomeModals({
         cardSlug={cardSlug}
         ownerName={ownerName}
       />
+      {/* Installed public card app: required one-time pop-up alert setup. */}
+      {cardSlug !== 'preview' ? (
+        <FloatingAlertSetupGate app={`card:${cardSlug}`} appName={ownerName || 'this card'} />
+      ) : null}
     </>
   )
 }
