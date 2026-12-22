@@ -1,6 +1,6 @@
 'use client'
 
-import type { AnnouncementMediaKind } from '@/lib/announcementMedia'
+import type { AnnouncementMediaItem, AnnouncementMediaKind } from '@/lib/announcementMedia'
 import { cn } from '@/utils/cn'
 import { X } from 'lucide-react'
 import { useEffect } from 'react'
@@ -12,11 +12,33 @@ type Props = {
   body?: string
   url: string
   kind: AnnouncementMediaKind
+  /** Every file of the announcement; defaults to the single url/kind. */
+  items?: AnnouncementMediaItem[]
   onClose: () => void
 }
 
+function MediaBlock({ item, autoPlay }: { item: AnnouncementMediaItem; autoPlay: boolean }) {
+  return (
+    <div
+      className={cn('overflow-hidden rounded-2xl bg-black', item.kind === 'audio' && 'bg-slate-900 px-4 py-8')}
+      data-testid={`announcement-media-${item.kind}`}
+    >
+      {item.kind === 'gif' ? (
+        // GIFs must stay animated, and the file URL is an uploaded asset host.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={item.url} alt="" className="mx-auto max-h-[60dvh] w-full object-contain" />
+      ) : item.kind === 'audio' ? (
+        <audio src={item.url} controls autoPlay={autoPlay} className="w-full" />
+      ) : (
+        <video src={item.url} controls autoPlay={autoPlay} playsInline className="max-h-[60dvh] w-full bg-black" />
+      )}
+    </div>
+  )
+}
+
 /** Full-screen block with the announcement media centered. Closing returns to the banner. */
-export function AnnouncementMediaOverlay({ open, title, body, url, kind, onClose }: Props) {
+export function AnnouncementMediaOverlay({ open, title, body, url, kind, items, onClose }: Props) {
+  const media = items?.length ? items : [{ url, kind }]
   useEffect(() => {
     if (!open) return
     const onKey = (event: KeyboardEvent) => {
@@ -68,16 +90,11 @@ export function AnnouncementMediaOverlay({ open, title, body, url, kind, onClose
           </button>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
-          <div className={cn('overflow-hidden rounded-2xl bg-black', kind === 'audio' && 'bg-slate-900 px-4 py-8')}>
-            {kind === 'gif' ? (
-              // GIFs must stay animated, and the file URL is an uploaded asset host.
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={url} alt="" className="mx-auto max-h-[60dvh] w-full object-contain" />
-            ) : kind === 'audio' ? (
-              <audio src={url} controls autoPlay className="w-full" />
-            ) : (
-              <video src={url} controls autoPlay playsInline className="max-h-[60dvh] w-full bg-black" />
-            )}
+          <div className="space-y-3">
+            {media.map((item, index) => (
+              // Only the first file starts by itself; two players at once would talk over each other.
+              <MediaBlock key={`${item.url}-${index}`} item={item} autoPlay={index === 0} />
+            ))}
           </div>
           {body?.trim() ? (
             <p className="mt-4 text-sm leading-relaxed font-semibold whitespace-pre-wrap text-slate-800 dark:text-slate-100">

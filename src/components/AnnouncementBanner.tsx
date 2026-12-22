@@ -87,6 +87,7 @@ function BackofficeMediaNotice({ item }: { item: Announcement }) {
           body={item.body}
           url={media.url}
           kind={media.kind}
+          items={media.items}
           onClose={() => setOpen(false)}
         />
       ) : null}
@@ -242,6 +243,7 @@ export default function AnnouncementBanner({ enabled = true }: AnnouncementBanne
           body={announcement.body}
           url={media.url}
           kind={media.kind}
+          items={media.items}
           onClose={() => setOpenBannerId(null)}
         />
       ) : null}
