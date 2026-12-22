@@ -57,11 +57,29 @@ server.
 Speech was still sent in all three, including while the agent was talking. Type check passes. The production build could
 not be completed in the test environment because Google Fonts was blocked there.
 
+## Update 2026-12-23: distance and reply speed
+
+- The agent hears quieter, more distant voices (`minSpeechRms` 0.01 to 0.004, `openRatio` 3 to 2.5). The first version of
+  this fix missed some of them when the browser did not boost the mic.
+- `bargeInMinRms` (0.01) is a separate minimum while the agent talks, so its own voice from the speaker is less likely to
+  interrupt it.
+- The agent waits 1 s of silence before taking its turn, down from 1.8 s (`silenceDurationMs`). Raise it if it cuts in on
+  people who pause mid-sentence.
+
+Simulated voice in a room with echo. "Boost" is the browser's automatic mic volume, which Chrome applied; how strongly
+iPhones do this was not tested.
+
+| Distance | With boost | Without boost |
+| --- | --- | --- |
+| 0.5 m, 1 m, 2 m | Heard, can interrupt | Heard, can interrupt |
+| 3 m, quiet room | Heard, can interrupt | Heard, cannot interrupt |
+| 3 m, noisy room | Heard, can interrupt | Not heard |
+
 ## Known limits
 
 - The gate works on loudness. Someone else talking nearby as loudly as the visitor, or a loud TV voice, still gets through.
 - A loud steady noise that starts suddenly (a vacuum cleaner) gets through for about 5 s until the gate adapts.
-- Very soft or distant speakers may need to come closer. If so, lower `minSpeechRms`.
+- Beyond about 2 m, results depend on the phone and the room.
 
 ## Follow-ups
 
