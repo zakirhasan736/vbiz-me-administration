@@ -27,6 +27,7 @@ import {
   type PushSubscriptionStatusResponse,
   type UpdatePreferencesResult,
 } from '@/lib/push/types'
+import { getOrCreateGuestId } from '@/profile-app/lib/guestId'
 import { baseUrl as publicApiBaseUrl } from '@/redux/api/publicApi'
 
 export { DEFAULT_NOTIFICATION_PREFERENCES }
@@ -609,7 +610,12 @@ export async function fetchPushStatus(
   }
 
   const response = await fetch(
-    pushApiUrl(`/subscription-status/${encodeURIComponent(cardSlug)}?endpoint=${encodeURIComponent(resolvedEndpoint)}`)
+    pushApiUrl(
+      `/subscription-status/${encodeURIComponent(cardSlug)}?endpoint=${encodeURIComponent(resolvedEndpoint)}${
+        // Visitors who saved + allowed before devices were linked get linked on their next visit.
+        getOrCreateGuestId() ? `&guest_id=${encodeURIComponent(getOrCreateGuestId())}` : ''
+      }`
+    )
   )
 
   if (!response.ok) {
@@ -734,6 +740,8 @@ export async function subscribeToCard(options: {
         browser: detectBrowser(),
         platform: detectPlatform(),
         preferences: backendPreferences,
+        // Links this phone to the visitor's saved contact, so their wishes also arrive by push.
+        ...(getOrCreateGuestId() ? { guest_id: getOrCreateGuestId() } : {}),
       }),
     })
 

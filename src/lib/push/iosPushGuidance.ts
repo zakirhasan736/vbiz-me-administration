@@ -23,6 +23,14 @@ export function isIosSafari(): boolean {
   return /Safari/i.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS/i.test(ua)
 }
 
+/** Xiaomi, Redmi and POCO phones (MIUI / HyperOS): floating notifications are off per app by default. */
+export function isXiaomiDevice(): boolean {
+  if (typeof window === 'undefined') return false
+  return /Xiaomi|Redmi|POCO|MIUI|HyperOS|XiaoMi|MiuiBrowser|\bM2\d{3}|\b2\d{3}[0-9A-Z]{3,}\b/i.test(
+    window.navigator.userAgent
+  )
+}
+
 export function isAndroidDevice(): boolean {
   if (typeof window === 'undefined') return false
   return /Android/i.test(window.navigator.userAgent)

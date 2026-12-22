@@ -1,5 +1,8 @@
 'use client'
 
+import { PopOnScreenTip } from '@/components/PopOnScreenTip'
+import { isAndroidDevice } from '@/lib/push/iosPushGuidance'
+
 import { isPushSupported, mapPushSubscribeError, subscribeToCard } from '@/lib/push/config'
 import {
   canShowBrowserNotificationPrompt,
@@ -62,6 +65,7 @@ export function NotificationFollowModal({
   const [iosGuide, setIosGuide] = useState(() => shouldShowIosHomeScreenPushGuide())
   const [iosChrome, setIosChrome] = useState(() => isIosChrome())
   const [androidBackup, setAndroidBackup] = useState(() => shouldShowAndroidHomeScreenBackupGuide())
+  const [android] = useState(() => isAndroidDevice())
   const [canPromptAllow, setCanPromptAllow] = useState(() => canShowBrowserNotificationPrompt())
   const [desktopSafari, setDesktopSafari] = useState(() => isDesktopSafari())
   const [prevOpen, setPrevOpen] = useState(isOpen)
@@ -344,6 +348,8 @@ export function NotificationFollowModal({
                     We&apos;ll notify you the moment an update is published.
                   </p>
                   {androidBackup ? <IosPushHomeScreenSteps className="mb-3 w-full" variant="android-backup" /> : null}
+                  {/* Wishes and replies also pop up over the screen once this phone allows it. */}
+                  {android ? <PopOnScreenTip platform="android" appName="Chrome" className="mb-3 w-full" /> : null}
                   <button
                     type="button"
                     onClick={handleDone}
