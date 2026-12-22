@@ -311,6 +311,29 @@ their sound.
 
 ---
 
+## 2.17 Global announcements: single, selected cards or all, with several files — admin #83
+
+**Request:** send global announcements to one card owner, a group of card owners, or everyone, and attach
+recorded video and audio (with sound) and GIFs in the same announcement.
+
+**What changed:**
+
+- Send to: All users / Single card / Selected cards. Selected cards creates one card-specific announcement per
+  owner, so each card shows the banner and each owner gets their own push and email, the same as a single-card
+  send.
+- Up to 6 files per announcement in any mix: uploaded GIF, video or audio, and recorded video or audio. Each can be
+  played back with sound before sending. Recordings are converted to H.264/AAC MP4 on the server (2.16).
+- Banner → Click to view shows every file in the popup. Only the first starts by itself.
+- Stored in `meta.mediaList`. `mediaUrl`/`mediaKind` keep the first file for older readers (corporate and card
+  notices still use one file each).
+
+**Files:** `src/components/admin/AdminAnnouncements.tsx`, `src/components/media/AnnouncementMediaListEditor.tsx`,
+`src/lib/announcementMedia.ts`, `src/components/AnnouncementMediaOverlay.tsx`, `src/components/AnnouncementBanner.tsx`,
+`src/components/PublicAnnouncementBanner.tsx`, tests `src/lib/announcementMedia.test.ts`,
+`src/components/AnnouncementMediaOverlay.test.tsx`.
+
+---
+
 ## 3. How it works now
 
 - **Two audiences, never mixed.** Owner alerts (contact saves, returning customers, notes, 1-on-1, wishes,
