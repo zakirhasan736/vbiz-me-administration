@@ -111,6 +111,12 @@ export function VCardTeamCard({
       ? optimisticPublic.value
       : serverIsPublic
   const isDraft = optimisticPublic?.cardId === card.id ? false : Boolean(card.isDraft)
+  const serverIsListed = card.isListed === true
+  const [optimisticListed, setOptimisticListed] = useState<{ cardId: string; value: boolean } | null>(null)
+  const isListed =
+    optimisticListed?.cardId === card.id && serverIsListed !== optimisticListed.value
+      ? optimisticListed.value
+      : serverIsListed
   const [statsHovered, setStatsHovered] = useState(false)
   const [alertState, setAlertState] = useState<{
     title: string
@@ -209,6 +215,29 @@ export function VCardTeamCard({
         (error as Error)?.message ||
         'Could not update card visibility. Please try again.'
       notify.error(message)
+    }
+  }
+
+  // Public / Private listing: Public cards appear in community and public card lists, the landing
+  // slider and the sitemap. Private cards still open by their link but stay out of lists and Google.
+  const handleListingChange = async (next: boolean) => {
+    if (!card.id || visibilityLocked) return
+    setOptimisticListed({ cardId: card.id, value: next })
+    try {
+      await updateProfileCard({ id: card.id, body: { isListed: next } }).unwrap()
+      dispatch(updateVCard({ id: card.id, patch: { isListed: next } }))
+      notify.success(
+        next
+          ? 'Card is Public: it now shows in community lists and the sitemap.'
+          : 'Card is Private: it opens by link but is hidden from lists and search engines.'
+      )
+    } catch (error) {
+      setOptimisticListed(null)
+      notify.error(
+        (error as { data?: { message?: string } })?.data?.message ||
+          (error as Error)?.message ||
+          'Could not update public listing. Please try again.'
+      )
     }
   }
 
@@ -428,36 +457,63 @@ export function VCardTeamCard({
               </div>
               <VCardCardTimestamps createdAt={card.createdAt} updatedAt={card.updatedAt} />
             </div>
-            <VCardVisibilityToggle
-              id={card.id ? `vcard-visibility-${card.id}` : 'vcard-visibility-missing'}
-              checked={!isDraft && isPublic}
-              disabled={isUpdatingVisibility || !card.id}
-              locked={visibilityLocked}
-              title={
-                ownerLocked
-                  ? accountSuspended
-                    ? ACCOUNT_SUSPENDED_MESSAGE
-                    : SUSPENDED_CARD_MESSAGE
-                  : pausedByAdmin
-                    ? ACCOUNT_PAUSED_VCARD_MESSAGE
-                    : isDraft
-                      ? 'Turn on to publish: card becomes Active and the live slug URL opens in the browser'
-                      : isPublic
-                        ? 'Visibility on — live slug is public. Turn off to hide the URL (Not found) without deleting the card'
-                        : 'Visibility off — card stays in Active list as Inactive; live slug returns Not found until turned on'
-              }
-              compact
-              onChange={(next) => void handleVisibilityChange(next)}
-              onLockedAttempt={() =>
-                notify.warning(
+            <div className="flex shrink-0 flex-col items-end gap-2">
+              <VCardVisibilityToggle
+                id={card.id ? `vcard-visibility-${card.id}` : 'vcard-visibility-missing'}
+                checked={!isDraft && isPublic}
+                disabled={isUpdatingVisibility || !card.id}
+                locked={visibilityLocked}
+                title={
                   ownerLocked
                     ? accountSuspended
                       ? ACCOUNT_SUSPENDED_MESSAGE
                       : SUSPENDED_CARD_MESSAGE
-                    : ACCOUNT_PAUSED_VCARD_MESSAGE
-                )
-              }
-            />
+                    : pausedByAdmin
+                      ? ACCOUNT_PAUSED_VCARD_MESSAGE
+                      : isDraft
+                        ? 'Turn on to publish: card becomes Active and the live slug URL opens in the browser'
+                        : isPublic
+                          ? 'Visibility on — live slug is public. Turn off to hide the URL (Not found) without deleting the card'
+                          : 'Visibility off — card stays in Active list as Inactive; live slug returns Not found until turned on'
+                }
+                compact
+                onChange={(next) => void handleVisibilityChange(next)}
+                onLockedAttempt={() =>
+                  notify.warning(
+                    ownerLocked
+                      ? accountSuspended
+                        ? ACCOUNT_SUSPENDED_MESSAGE
+                        : SUSPENDED_CARD_MESSAGE
+                      : ACCOUNT_PAUSED_VCARD_MESSAGE
+                  )
+                }
+              />
+              <VCardVisibilityToggle
+                id={card.id ? `vcard-listing-${card.id}` : 'vcard-listing-missing'}
+                checked={isListed}
+                disabled={isUpdatingVisibility || !card.id}
+                locked={visibilityLocked}
+                label="Listing"
+                ariaLabel="Public listing"
+                stateLabels={['Private', 'Public']}
+                title={
+                  isListed
+                    ? 'Public: shows in community and public card lists, the landing slider and the sitemap. Turn off to make it Private.'
+                    : 'Private: opens by its link but is hidden from community lists, the landing slider, the sitemap and search engines. Turn on to make it Public.'
+                }
+                compact
+                onChange={(next) => void handleListingChange(next)}
+                onLockedAttempt={() =>
+                  notify.warning(
+                    ownerLocked
+                      ? accountSuspended
+                        ? ACCOUNT_SUSPENDED_MESSAGE
+                        : SUSPENDED_CARD_MESSAGE
+                      : ACCOUNT_PAUSED_VCARD_MESSAGE
+                  )
+                }
+              />
+            </div>
           </div>
         </div>
 

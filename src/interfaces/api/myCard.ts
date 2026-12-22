@@ -32,6 +32,8 @@ export type MyCardProfile = {
   whatsapp: string | null
   is_draft?: boolean | null
   is_public?: boolean | null
+  /** Public listing switch: false = Private (opens by link, hidden from lists and search engines). */
+  is_listed?: boolean | null
 }
 
 export type MyCardMyInfoField = {

@@ -15,6 +15,7 @@ export type AdminCard = Record<string, unknown> & {
   createdByRole?: string | null
   status?: string
   isPublic?: boolean
+  isListed?: boolean
   isDraft?: boolean
   personal?: Record<string, unknown>
   socials?: Record<string, string>
@@ -72,6 +73,7 @@ export function toAdminCardShape(
       isActive: record.isActive,
     }),
     isPublic: record.isPublic,
+    isListed: (record as { isListed?: boolean }).isListed === true,
     isDraft: Boolean(record.isDraft),
     personal: record.personal as unknown as Record<string, unknown>,
     socials: {

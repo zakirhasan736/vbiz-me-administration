@@ -152,6 +152,19 @@ export default function VCardTeamCard({
   const serverIsPublic = card.isPublic ?? true
   const isPublic = optimisticVisibility?.cardId === cardId ? optimisticVisibility.isPublic : serverIsPublic
   const isDraft = optimisticVisibility?.cardId === cardId ? false : Boolean(card.isDraft)
+  const [optimisticListed, setOptimisticListed] = useState<{ cardId: string; value: boolean } | null>(null)
+  const isListed = optimisticListed?.cardId === cardId ? optimisticListed.value : card.isListed === true
+  const handleListingChange = (next: boolean) => {
+    if (!cardId) return
+    setOptimisticListed({ cardId, value: next })
+    void updateProfileCard({ id: cardId, body: { isListed: next } })
+      .unwrap()
+      .then(() => notify.success(next ? 'Card is Public (listed).' : 'Card is Private (unlisted).'))
+      .catch(() => {
+        setOptimisticListed(null)
+        notify.error('Could not update public listing.')
+      })
+  }
   const status = resolveCardStatus({
     status:
       optimisticVisibility?.cardId === cardId
@@ -402,24 +415,37 @@ export default function VCardTeamCard({
               </div>
               <VCardCardTimestamps createdAt={card.createdAt} updatedAt={card.updatedAt} />
             </div>
-            <VCardVisibilityToggle
-              id={cardId ? `admin-vcard-visibility-${cardId}` : 'admin-vcard-visibility-missing'}
-              checked={!isDraft && isPublic}
-              disabled={!cardId}
-              locked={status === 'paused' || status === 'suspended'}
-              title={
-                status === 'suspended'
-                  ? ADMIN_SUSPENDED_CARD_MESSAGE
-                  : status === 'paused'
-                    ? ADMIN_PAUSED_CARD_MESSAGE
-                    : undefined
-              }
-              compact
-              onChange={handleVisibilityChange}
-              onLockedAttempt={() =>
-                notify.warning(status === 'suspended' ? ADMIN_SUSPENDED_CARD_MESSAGE : ADMIN_PAUSED_CARD_MESSAGE)
-              }
-            />
+            <div className="flex shrink-0 flex-col items-end gap-2">
+              <VCardVisibilityToggle
+                id={cardId ? `admin-vcard-visibility-${cardId}` : 'admin-vcard-visibility-missing'}
+                checked={!isDraft && isPublic}
+                disabled={!cardId}
+                locked={status === 'paused' || status === 'suspended'}
+                title={
+                  status === 'suspended'
+                    ? ADMIN_SUSPENDED_CARD_MESSAGE
+                    : status === 'paused'
+                      ? ADMIN_PAUSED_CARD_MESSAGE
+                      : undefined
+                }
+                compact
+                onChange={handleVisibilityChange}
+                onLockedAttempt={() =>
+                  notify.warning(status === 'suspended' ? ADMIN_SUSPENDED_CARD_MESSAGE : ADMIN_PAUSED_CARD_MESSAGE)
+                }
+              />
+              <VCardVisibilityToggle
+                id={cardId ? `admin-vcard-listing-${cardId}` : 'admin-vcard-listing-missing'}
+                checked={isListed}
+                disabled={!cardId}
+                label="Listing"
+                ariaLabel="Public listing"
+                stateLabels={['Private', 'Public']}
+                title="Public: in community lists, landing slider and sitemap. Private: opens by link only, not indexed."
+                compact
+                onChange={handleListingChange}
+              />
+            </div>
           </div>
         </div>
 

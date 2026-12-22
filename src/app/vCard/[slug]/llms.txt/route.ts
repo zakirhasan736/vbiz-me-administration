@@ -1,6 +1,6 @@
 import { fetchPublicCardBootstrap } from '@/lib/api/myCard/fetchPublicCardBootstrap'
 import { buildPublicCardMarkdown, resolveAiSiteOrigin } from '@/lib/seo/publicCardLlms'
-import { isPublicCardIndexable } from '@/lib/seo/publicCardSeo'
+import { isPublicCardIndexable, isPublicCardListed } from '@/lib/seo/publicCardSeo'
 import { assemblePublicCardSource } from '@/lib/seo/publicCardSource'
 
 export const revalidate = 3600
@@ -21,7 +21,12 @@ export async function GET(request: Request, { params }: Props) {
   } catch {
     return new Response('Unavailable', { status: 503, headers: { 'Cache-Control': 'no-store' } })
   }
-  if (!bootstrap?.myCard || !isPublicCardIndexable(bootstrap.myCard.profile)) {
+  if (
+    !bootstrap?.myCard ||
+    !isPublicCardIndexable(bootstrap.myCard.profile) ||
+    // Private (unlisted) cards are not offered to crawlers.
+    !isPublicCardListed(bootstrap.myCard.profile)
+  ) {
     return new Response('Not found', { status: 404, headers: { 'Cache-Control': 'no-store' } })
   }
 

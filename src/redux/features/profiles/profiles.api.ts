@@ -177,6 +177,7 @@ export type ApiProfile = {
   dob?: string | null
   template?: string
   isPublic?: boolean
+  isListed?: boolean
   isDraft?: boolean
   viewCount?: number
   clickCount?: number
@@ -845,6 +846,7 @@ export function mapApiProfileToVCardRecord(profile: ApiProfile): VCardRecord {
   const data = createDefaultVCardData({
     slug: profile.slug || '',
     isPublic: profile.isPublic ?? true,
+    isListed: profile.isListed === true,
     isDraft: profile.isDraft === true,
     theme,
     ...(themeConfig ? { themeConfig } : {}),
