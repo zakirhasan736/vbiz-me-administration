@@ -401,6 +401,41 @@ tap reports twice (form + contact file), so each contact alerts at most once per
 
 ---
 
+## 2.21 Required pop-up alert setup when the installed app opens — admin #88
+
+**Request:** when the installed Backoffice or public card app opens, make the pop-up alert setting required
+(Xiaomi: Floating notifications).
+
+**What changed:** `FloatingAlertSetupGate` shows the phone-specific steps (Xiaomi/Redmi/POCO first on those phones,
+then Samsung, other Android and iPhone) in the installed app once notifications are allowed. A website can't read
+or change that setting, so the screen comes back every time the app opens until the person taps "I turned it on"
+(stored per app). It never shows in a browser tab, on desktop, or in the editor preview.
+
+**Files:** `src/components/FloatingAlertSetupGate.tsx`, `src/components/Layout.tsx`,
+`src/profile-app/components/ProfileHomeModals.tsx`, test `src/components/FloatingAlertSetupGate.test.tsx`.
+
+## 2.22 Public / Private listing switch per card — backend #60, admin #87
+
+**Request:** a Public / Private switch next to Visibility. Private cards open by link but are hidden from community
+and public card lists, the landing slider and the sitemap, and are not indexed by Google. New cards start Private.
+
+**What changed:**
+
+- Backend: `Profile.isListed` (default false). The migration sets every existing card to Public. `GET /public-cards`
+  (community page, public card tabs, Global Connection, sitemap, llms.txt) returns only Public cards; the landing
+  slider skips Private ones; card update accepts `isListed`; card data carries `is_listed`.
+- Admin: a Listing switch (Private / Public) under Visibility on owner and staff card tiles. Private card pages and
+  video pages are `noindex`, and their `llms.txt` returns 404.
+
+**Files:** backend `prisma/schema.prisma`, `prisma/migrations/20261222180000_card_public_listing`,
+`src/services/publicCard.service.ts`, `src/services/landingDemoCard.service.ts`, `src/services/profile.service.ts`,
+test `src/test/cardPublicListing.test.ts`; admin `src/components/dashboard/vcard/VCardTeamCard.tsx`,
+`src/components/dashboard/vcard/VCardVisibilityToggle.tsx`, `src/components/admin/AdminDirectoryVCardTeamCard.tsx`,
+`src/lib/seo/publicCardSeo.ts`, `src/lib/seo/loadPublicCardVideoPage.ts`, `src/app/vCard/[slug]/video/page.tsx`,
+`src/app/vCard/[slug]/llms.txt/route.ts`, types, tests.
+
+---
+
 ## 3. How it works now
 
 - **Two audiences, never mixed.** Owner alerts (contact saves, returning customers, notes, 1-on-1, wishes,
