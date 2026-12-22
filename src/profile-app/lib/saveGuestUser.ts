@@ -1,6 +1,7 @@
 import type { SavedGuestUser } from '@/interfaces/api/saveGuestUser'
 import { markContactSaved } from '@/profile-app/lib/contactSaveState'
 import { getOrCreateGuestId } from '@/profile-app/lib/guestId'
+import { resolveVisitorPushEndpoint } from '@/profile-app/lib/pushNotifications'
 import { collectVisitorClientMeta } from '@/profile-app/lib/visitorClientMeta'
 
 export class SaveGuestUserError extends Error {
@@ -44,6 +45,9 @@ export async function saveGuestUser(input: SaveGuestUserInput): Promise<SavedGue
 
   if (!profileId) throw new SaveGuestUserError('Profile ID is required')
 
+  // This phone's push address (only if it allowed notifications on a card): lets Wish & Outreach
+  // reach the saved contact by push too. Never waits more than a moment.
+  const pushEndpoint = await resolveVisitorPushEndpoint(800).catch(() => null)
   const body = new FormData()
   body.append('full_name', fullName)
   body.append('phone', phone)
@@ -51,12 +55,13 @@ export async function saveGuestUser(input: SaveGuestUserInput): Promise<SavedGue
   body.append('profile_id', profileId)
   body.append(
     'meta',
-    JSON.stringify(
-      collectVisitorClientMeta({
+    JSON.stringify({
+      ...collectVisitorClientMeta({
         guestId: getOrCreateGuestId() || null,
         cardSlug: input.cardSlug,
-      })
-    )
+      }),
+      ...(pushEndpoint ? { pushEndpoint } : {}),
+    })
   )
 
   const response = await fetch('/api/save-guest-user', {

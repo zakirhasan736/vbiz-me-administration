@@ -8,6 +8,7 @@ const env = vi.hoisted(() => ({ ios: true, android: false, standalone: false, pe
 vi.mock('@/lib/push/iosPushGuidance', () => ({
   isIosDevice: () => env.ios,
   isAndroidDevice: () => env.android,
+  isXiaomiDevice: () => false,
   isIosChrome: () => false,
   isDesktopSafari: () => false,
   readNotificationPermission: () => env.permission,
