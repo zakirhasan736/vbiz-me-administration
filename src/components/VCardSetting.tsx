@@ -2,6 +2,13 @@
 
 import { CanvaConnectRow } from '@/components/canva'
 import { CardAvatarThumb, isAvatarVideoSrc } from '@/components/CardAvatarThumb'
+import {
+  ColorLockFieldset,
+  CORPORATE_COLOR_LOCK_MESSAGE,
+  CorporateColorLockProvider,
+  CorporateColorNotice,
+  useCorporateColorLock,
+} from '@/components/color/corporateColorLock'
 import { MediaSourceActions } from '@/components/MediaSourceActions'
 import { Button, Modal, Switch } from '@/components/ui'
 import { CardChangeHistoryPanel } from '@/components/vcard/CardChangeHistoryPanel'
@@ -21,6 +28,7 @@ import { VCardMediaField } from '@/components/vcard/VCardMediaField'
 import { VCardTemplateDesignPanel } from '@/components/VCardTemplateDesignPanel'
 import { useDashboardTour } from '@/context/DashboardTourContext'
 import { useAppSelector } from '@/hooks/redux'
+import { useOwnerMode } from '@/hooks/useOwnerMode'
 import { usePackageAccess } from '@/hooks/usePackageAccess'
 import { cardAgentJson } from '@/lib/ai/cardAgentClient'
 import {
@@ -170,6 +178,22 @@ const TABS_WITHOUT_ENABLE_ALL = new Set([
   'ai-assistance',
   'history',
 ])
+/** Tabs with color controls: show the corporate colors note at the top. */
+const COLOR_NOTICE_TABS = new Set([
+  'info',
+  'social',
+  'icons',
+  'general',
+  'home',
+  'template',
+  'content-cards',
+  'about-style',
+  'reviews-style',
+  'faq-style',
+  'my-info-buttons',
+  'notes-popup',
+])
+
 const FIELD_CARD_TABS = new Set(['info', 'social', 'icons', 'general', 'home', 'my-info-buttons'])
 
 const settingTabTourIds: Record<string, string> = {
@@ -418,11 +442,21 @@ function TemplateDesigner() {
     vCardData.theme.accentColor ||
     '#eab308'
 
+  const colorLocked = useCorporateColorLock()
   const patchWallpaper = useCallback(
     (patch: Parameters<typeof patchThemeConfigWallpaper>[1]) => {
+      // Corporate team cards: only switching to their own background image/video is theirs.
+      if (colorLocked) {
+        const style = (patch as { style?: string }).style
+        if (style !== 'image' && style !== 'video') {
+          notify.info(CORPORATE_COLOR_LOCK_MESSAGE)
+          return
+        }
+        patch = { style } as typeof patch
+      }
       updateData('themeConfig', patchThemeConfigWallpaper(vCardData.themeConfig, patch, templateId))
     },
-    [templateId, updateData, vCardData.themeConfig]
+    [colorLocked, templateId, updateData, vCardData.themeConfig]
   )
 
   const setBackgroundMedia = useCallback(
@@ -605,44 +639,46 @@ function TemplateDesigner() {
 
       {/* Theme Colors — per-mode Primary / Secondary / Accent */}
       <SettingSection title="Theme Colors">
-        <ThemeBrandColorsPanel
-          themeConfig={resolveCardThemeConfig(vCardData.themeConfig, templateId)}
-          onThemeConfigChange={(next) => updateData('themeConfig', next)}
-          onFlatThemePath={(path, value) => updateData(path, value)}
-          onReset={() => {
-            const template = cardAppearance.profileTemplate ?? 'v3'
-            const defaults = getStaticProfileTheme(template)
-            const nextTheme = {
-              ...vCardData.theme,
-              primaryColor: defaults.primaryColor,
-              secondaryColor: defaults.secondaryColor,
-              accentColor: defaults.accentColor,
-              darkMode: defaults.darkMode,
-            }
-            const nextThemeConfig = buildPreviewMatchedThemeConfig(
-              vCardData.themeConfig,
-              nextTheme,
-              cardAppearance,
-              template
-            )
-            const allColorFields = [
-              ...GENERAL_SETTINGS_FIELDS,
-              ...MY_INFO_ACTION_FIELDS,
-              ...HOME_PAGE_FIELDS,
-              ...SOCIAL_LINK_FIELDS,
-              ...ICON_FIELDS,
-              ...NAV_BAR_FIELDS,
-              ...MY_INFO_FIELDS,
-            ]
-            const nextDisplay = setCategoryResetColors(getDisplaySettingsFromVCard(vCardData), allColorFields)
-            updateData('theme', nextTheme)
-            updateData('themeConfig', nextThemeConfig)
-            updateData('displaySettings', nextDisplay)
-            void flushSave()
-              .then(() => notify.success('Colors reset — public card matches preview defaults.'))
-              .catch(() => notify.error('Colors updated locally; save failed. Try again.'))
-          }}
-        />
+        <ColorLockFieldset>
+          <ThemeBrandColorsPanel
+            themeConfig={resolveCardThemeConfig(vCardData.themeConfig, templateId)}
+            onThemeConfigChange={(next) => updateData('themeConfig', next)}
+            onFlatThemePath={(path, value) => updateData(path, value)}
+            onReset={() => {
+              const template = cardAppearance.profileTemplate ?? 'v3'
+              const defaults = getStaticProfileTheme(template)
+              const nextTheme = {
+                ...vCardData.theme,
+                primaryColor: defaults.primaryColor,
+                secondaryColor: defaults.secondaryColor,
+                accentColor: defaults.accentColor,
+                darkMode: defaults.darkMode,
+              }
+              const nextThemeConfig = buildPreviewMatchedThemeConfig(
+                vCardData.themeConfig,
+                nextTheme,
+                cardAppearance,
+                template
+              )
+              const allColorFields = [
+                ...GENERAL_SETTINGS_FIELDS,
+                ...MY_INFO_ACTION_FIELDS,
+                ...HOME_PAGE_FIELDS,
+                ...SOCIAL_LINK_FIELDS,
+                ...ICON_FIELDS,
+                ...NAV_BAR_FIELDS,
+                ...MY_INFO_FIELDS,
+              ]
+              const nextDisplay = setCategoryResetColors(getDisplaySettingsFromVCard(vCardData), allColorFields)
+              updateData('theme', nextTheme)
+              updateData('themeConfig', nextThemeConfig)
+              updateData('displaySettings', nextDisplay)
+              void flushSave()
+                .then(() => notify.success('Colors reset — public card matches preview defaults.'))
+                .catch(() => notify.error('Colors updated locally; save failed. Try again.'))
+            }}
+          />
+        </ColorLockFieldset>
       </SettingSection>
 
       <SettingSection title="Wallpaper style">
@@ -2255,6 +2291,7 @@ type TabSettingProps = {
 
 export function TabSetting({ basePath, settingsTab = 'general', cardId }: TabSettingProps) {
   const { vCardData, updateData, cardId: contextCardId, isCreateMode } = useVCard()
+  const { isCorporateBackOffice } = useOwnerMode()
   const display = getDisplaySettingsFromVCard(vCardData)
   const displayRef = useRef(display)
   useEffect(() => {
@@ -2343,13 +2380,15 @@ export function TabSetting({ basePath, settingsTab = 'general', cardId }: TabSet
       case 'info':
         return (
           <>
-            <MyInfoPopupColorsCard
-              popup={display.fields[MY_INFO_POPUP_FIELD] ?? { visible: true }}
-              rows={display.fields[MY_INFO_POPUP_ROWS_FIELD] ?? { visible: true }}
-              onPatchPopup={(patch) => patchField(MY_INFO_POPUP_FIELD, patch)}
-              onPatchRows={(patch) => patchField(MY_INFO_POPUP_ROWS_FIELD, patch)}
-              themeDefaults={themeDefaults}
-            />
+            <ColorLockFieldset className="md:col-span-2">
+              <MyInfoPopupColorsCard
+                popup={display.fields[MY_INFO_POPUP_FIELD] ?? { visible: true }}
+                rows={display.fields[MY_INFO_POPUP_ROWS_FIELD] ?? { visible: true }}
+                onPatchPopup={(patch) => patchField(MY_INFO_POPUP_FIELD, patch)}
+                onPatchRows={(patch) => patchField(MY_INFO_POPUP_ROWS_FIELD, patch)}
+                themeDefaults={themeDefaults}
+              />
+            </ColorLockFieldset>
             {renderFieldCards(MY_INFO_FIELDS, { showTextCol: true, showBgCol: true })}
           </>
         )
@@ -2360,59 +2399,71 @@ export function TabSetting({ basePath, settingsTab = 'general', cardId }: TabSet
       case 'general':
         return (
           <>
-            <div className="md:col-span-2">
-              <TopNavBarStylePanel
-                themeConfig={resolvedThemeConfig}
-                onThemeConfigChange={(next) => updateData('themeConfig', next)}
-              />
-              <BannerStylePanel
-                themeConfig={resolvedThemeConfig}
-                onThemeConfigChange={(next) => updateData('themeConfig', next)}
-                profileId={settingsProfileId}
-              />
-            </div>
+            <ColorLockFieldset className="md:col-span-2">
+              <div className="md:col-span-2">
+                <TopNavBarStylePanel
+                  themeConfig={resolvedThemeConfig}
+                  onThemeConfigChange={(next) => updateData('themeConfig', next)}
+                />
+                <BannerStylePanel
+                  themeConfig={resolvedThemeConfig}
+                  onThemeConfigChange={(next) => updateData('themeConfig', next)}
+                  profileId={settingsProfileId}
+                />
+              </div>
+            </ColorLockFieldset>
             {renderFieldCards(GENERAL_SETTINGS_FIELDS, { showTextCol: true, showBgCol: true })}
           </>
         )
       case 'content-cards':
         return (
-          <ContentCardStylePanel
-            themeConfig={resolvedThemeConfig}
-            onThemeConfigChange={(next) => updateData('themeConfig', next)}
-          />
+          <ColorLockFieldset>
+            <ContentCardStylePanel
+              themeConfig={resolvedThemeConfig}
+              onThemeConfigChange={(next) => updateData('themeConfig', next)}
+            />
+          </ColorLockFieldset>
         )
       case 'about-style':
         return (
-          <AboutScreenStylePanel
-            themeConfig={resolvedThemeConfig}
-            onThemeConfigChange={(next) => updateData('themeConfig', next)}
-          />
+          <ColorLockFieldset>
+            <AboutScreenStylePanel
+              themeConfig={resolvedThemeConfig}
+              onThemeConfigChange={(next) => updateData('themeConfig', next)}
+            />
+          </ColorLockFieldset>
         )
       case 'reviews-style':
         return (
-          <ReviewCardStylePanel
-            themeConfig={resolvedThemeConfig}
-            onThemeConfigChange={(next) => updateData('themeConfig', next)}
-          />
+          <ColorLockFieldset>
+            <ReviewCardStylePanel
+              themeConfig={resolvedThemeConfig}
+              onThemeConfigChange={(next) => updateData('themeConfig', next)}
+            />
+          </ColorLockFieldset>
         )
       case 'faq-style':
         return (
-          <FaqItemStylePanel
-            themeConfig={resolvedThemeConfig}
-            onThemeConfigChange={(next) => updateData('themeConfig', next)}
-          />
+          <ColorLockFieldset>
+            <FaqItemStylePanel
+              themeConfig={resolvedThemeConfig}
+              onThemeConfigChange={(next) => updateData('themeConfig', next)}
+            />
+          </ColorLockFieldset>
         )
       case 'my-info-buttons':
         return renderFieldCards(MY_INFO_ACTION_FIELDS, { showTextCol: true, showBgCol: true })
       case 'notes-popup':
         return (
-          <PopupColorSettingsCard
-            title="Notes popup colors"
-            description="Colors of the Notepad / Guestbook popup on the public card: title, description, labels, inputs and button, for light and dark mode. Leave as is to keep the notepad look."
-            pickers={NOTES_POPUP_PICKERS}
-            fields={display.fields}
-            onPatch={patchField}
-          />
+          <ColorLockFieldset>
+            <PopupColorSettingsCard
+              title="Notes popup colors"
+              description="Colors of the Notepad / Guestbook popup on the public card: title, description, labels, inputs and button, for light and dark mode. Leave as is to keep the notepad look."
+              pickers={NOTES_POPUP_PICKERS}
+              fields={display.fields}
+              onPatch={patchField}
+            />
+          </ColorLockFieldset>
         )
       case 'home': {
         // Exact public-card identity tokens (--vbiz-home-heading / --vbiz-home-description).
@@ -2488,204 +2539,214 @@ export function TabSetting({ basePath, settingsTab = 'general', cardId }: TabSet
                       : 'Configure how elements are displayed on your vCard. Changes take effect automatically.'
 
   const showEnableAll = !TABS_WITHOUT_ENABLE_ALL.has(activeTab)
+  // Corporate colors: a team member card takes every color from the owner card (admins too).
+  const colorsLockedForCard = isCorporateMemberEditorCard(vCardData)
+  const corporateOwnerCard = !colorsLockedForCard && isCorporateBackOffice
 
   return (
-    <div className="animate-in fade-in mx-auto flex h-full w-full max-w-7xl flex-col pb-12 duration-500">
-      <div className="relative flex min-h-212.5 w-full flex-col overflow-hidden rounded-[2.5rem] border border-black/10 bg-slate-100/80 shadow-sm backdrop-blur-2xl md:flex-row md:overflow-visible dark:border-white/10 dark:bg-[#0b0f19]/80">
-        {/* Subtle inner top highlight */}
-        <div className="absolute inset-x-0 top-0 z-20 h-0.5 bg-linear-to-r from-transparent via-white/20 to-transparent" />
+    <CorporateColorLockProvider locked={colorsLockedForCard}>
+      <div className="animate-in fade-in mx-auto flex h-full w-full max-w-7xl flex-col pb-12 duration-500">
+        <div className="relative flex min-h-212.5 w-full flex-col overflow-hidden rounded-[2.5rem] border border-black/10 bg-slate-100/80 shadow-sm backdrop-blur-2xl md:flex-row md:overflow-visible dark:border-white/10 dark:bg-[#0b0f19]/80">
+          {/* Subtle inner top highlight */}
+          <div className="absolute inset-x-0 top-0 z-20 h-0.5 bg-linear-to-r from-transparent via-white/20 to-transparent" />
 
-        {/* Left Sidebar for Settings */}
-        <div
-          className={cn(
-            'z-10 flex shrink-0 flex-col gap-2 border-b border-black/5 bg-transparent transition-all duration-300 md:sticky md:top-4 md:self-start md:border-r md:border-b-0 dark:border-white/5',
-            isSidebarCollapsed ? 'w-full p-2 md:w-22.5 md:p-4' : 'w-full p-8 md:w-75'
-          )}
-        >
+          {/* Left Sidebar for Settings */}
           <div
             className={cn(
-              'mb-6 flex items-center transition-all duration-300',
-              isSidebarCollapsed ? 'justify-center gap-0' : 'gap-4'
+              'z-10 flex shrink-0 flex-col gap-2 border-b border-black/5 bg-transparent transition-all duration-300 md:sticky md:top-4 md:self-start md:border-r md:border-b-0 dark:border-white/5',
+              isSidebarCollapsed ? 'w-full p-2 md:w-22.5 md:p-4' : 'w-full p-8 md:w-75'
             )}
           >
-            <div className="bg-primary-50 dark:bg-primary-500/10 border-primary-100 dark:border-primary-500/20 flex h-12 w-12 shrink-0 items-center justify-center rounded-[1.125rem] border shadow-sm">
-              <Settings2 className="text-primary-600 dark:text-primary-400 h-6 w-6" />
-            </div>
-            <h2
+            <div
               className={cn(
-                'text-[1.125rem] leading-tight font-black whitespace-nowrap text-slate-900 transition-all duration-300 dark:text-white',
-                isSidebarCollapsed ? 'hidden' : 'opacity-100'
+                'mb-6 flex items-center transition-all duration-300',
+                isSidebarCollapsed ? 'justify-center gap-0' : 'gap-4'
               )}
             >
-              Card Settings
-            </h2>
-          </div>
-
-          <div
-            className={cn(
-              'mt-4 mb-3 flex items-center px-2',
-              isSidebarCollapsed ? 'justify-center' : 'justify-between'
-            )}
-          >
-            <h3
-              className={cn(
-                'text-[.6875rem] font-black tracking-widest whitespace-nowrap text-slate-500 uppercase transition-all duration-300 dark:text-slate-400',
-                isSidebarCollapsed ? 'hidden' : 'opacity-100'
-              )}
-            >
-              Configuration
-            </h3>
-            <button
-              type="button"
-              onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
-              className="hidden shrink-0 cursor-pointer rounded-xl p-1.5 text-slate-500 transition-colors hover:bg-black/5 md:flex dark:hover:bg-white/5"
-              aria-label={isSidebarCollapsed ? 'Expand settings sidebar' : 'Collapse settings sidebar'}
-            >
-              <Menu className="h-4 w-4" />
-            </button>
-          </div>
-
-          {visibleSettingTabs.map((tab) => (
-            <Link
-              key={tab.id}
-              href={buildEditorSettingsPath(basePath, tab.id as SettingsTabId, cardId)}
-              prefetch={false}
-              onClick={(event) => {
-                if (event.defaultPrevented) return
-                if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-                event.preventDefault()
-                pushEditorPath(buildEditorSettingsPath(basePath, tab.id as SettingsTabId, cardId))
-              }}
-              data-tour-id={settingTabTourIds[tab.id]}
-              className={cn(
-                'group relative flex w-full items-center overflow-hidden rounded-[1.25rem] px-5 py-4 text-left text-[.8438rem] font-bold transition-all duration-300',
-                sidebarActiveId === tab.id
-                  ? 'bg-primary-600 border-primary-500/50 dark:bg-primary-500/15 dark:text-primary-400 dark:border-primary-500/30 my-1 scale-[1.02] border text-white shadow-sm'
-                  : 'border border-transparent text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-slate-200',
-                isSidebarCollapsed ? 'justify-center px-0' : 'gap-3.5'
-              )}
-              title={tab.label}
-            >
-              <tab.icon
-                className={cn(
-                  'h-4.5 w-4.5 shrink-0',
-                  sidebarActiveId === tab.id ? 'dark:text-primary-400 text-white' : 'text-slate-500'
-                )}
-              />
-              <span
-                className={cn(
-                  'truncate whitespace-nowrap transition-all duration-300',
-                  isSidebarCollapsed ? 'w-0 opacity-0 md:hidden' : 'opacity-100'
-                )}
-              >
-                {tab.label}
-              </span>
-            </Link>
-          ))}
-
-          {!isTourActive && !showAgent ? (
-            <button
-              type="button"
-              onClick={() => startTour('create_card')}
-              title="Take a tour"
-              className={cn(
-                'group relative mt-1 flex w-full items-center overflow-hidden rounded-[1.25rem] border border-transparent px-5 py-4 text-left text-[.8438rem] font-bold text-slate-600 transition-all duration-300 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-slate-200',
-                isSidebarCollapsed ? 'justify-center px-0' : 'gap-3.5'
-              )}
-            >
-              <Compass className="h-4.5 w-4.5 shrink-0 text-slate-500" />
-              <span
-                className={cn(
-                  'truncate whitespace-nowrap transition-all duration-300',
-                  isSidebarCollapsed ? 'w-0 opacity-0 md:hidden' : 'opacity-100'
-                )}
-              >
-                Take a tour
-              </span>
-            </button>
-          ) : null}
-        </div>
-
-        {/* Right Content Area */}
-        <div className="relative z-0 flex flex-1 flex-col bg-transparent pb-10">
-          <div className="bg-primary-500/5 pointer-events-none absolute top-0 right-0 h-125 w-125 rounded-full blur-[9.375rem]" />
-
-          <div id={contentTourId} data-tour-id={contentTourId} className="relative z-10 flex min-h-0 flex-1 flex-col">
-            {/* Section header */}
-            <div className="relative z-10 flex shrink-0 flex-col justify-between gap-6 p-4 sm:p-8 md:flex-row md:items-start md:p-10">
-              <div className="relative z-10 max-w-xl">
-                <h2 className="mb-2 text-2xl font-black text-slate-900 dark:text-white">
-                  {settingTabs.find((t) => t.id === sidebarActiveId)?.label}
-                </h2>
-                <p className="text-[.875rem] leading-relaxed font-medium text-slate-500 dark:text-slate-400">
-                  {headerSubtitle}
-                </p>
+              <div className="bg-primary-50 dark:bg-primary-500/10 border-primary-100 dark:border-primary-500/20 flex h-12 w-12 shrink-0 items-center justify-center rounded-[1.125rem] border shadow-sm">
+                <Settings2 className="text-primary-600 dark:text-primary-400 h-6 w-6" />
               </div>
-              {showEnableAll && (
-                <div className="relative z-10 flex flex-wrap items-center gap-3 self-start">
-                  <div className="flex items-center gap-4 rounded-3xl border border-slate-200 bg-white px-6 py-4 shadow-sm dark:border-white/5 dark:bg-[#070a13]">
-                    <span className="text-[.8125rem] font-bold text-slate-900 dark:text-white">Enable All</span>
-                    <Toggle
-                      checked={activeTab === 'info' ? display.globalEnabled : categoryAllEnabled}
-                      onChange={(enabled) => {
-                        if (activeTab === 'info') {
-                          patchDisplay(
-                            setCategoryEnableAll({ ...display, globalEnabled: enabled }, MY_INFO_FIELDS, enabled)
-                          )
-                          return
-                        }
-                        const keys = CATEGORY_FIELDS[activeTab]
-                        if (!keys) return
-                        patchDisplay(setCategoryEnableAll(display, keys, enabled))
-                      }}
-                    />
-                  </div>
-                  {CATEGORY_FIELDS[activeTab]?.length ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const keys = CATEGORY_FIELDS[activeTab]
-                        if (!keys) return
-                        patchDisplay(setCategoryResetColors(display, keys))
-                        notify.info(
-                          activeTab === 'home'
-                            ? 'Home colors reset — heading/description use global brand defaults (dark: white + primary; light: secondary + primary).'
-                            : 'Colors reset to global Primary / Secondary / Accent.'
-                        )
-                      }}
-                      className="inline-flex items-center gap-2 rounded-3xl border border-slate-200 bg-white px-5 py-4 text-[.8125rem] font-bold text-slate-900 shadow-sm transition-colors hover:bg-slate-50 dark:border-white/5 dark:bg-[#070a13] dark:text-white dark:hover:bg-white/5"
-                    >
-                      <RotateCcw className="h-4 w-4" />
-                      Reset colors
-                    </button>
-                  ) : null}
-                </div>
-              )}
-            </div>
-
-            {/* Scrollable Grid */}
-            <div className="relative z-10 flex-1 px-4 pb-32 sm:px-8 md:px-10">
-              <div
+              <h2
                 className={cn(
-                  'animate-in fade-in slide-in-from-bottom-8 fill-mode-both duration-700',
-                  activeTab === 'template' || activeTab === 'integration' || activeTab === 'ai-assistance'
-                    ? ''
-                    : activeTab === 'content-cards' ||
-                        activeTab === 'about-style' ||
-                        activeTab === 'reviews-style' ||
-                        activeTab === 'faq-style'
-                      ? 'mx-auto flex w-full max-w-4xl flex-col gap-4'
-                      : FIELD_CARD_TABS.has(activeTab)
-                        ? 'mx-auto grid w-full max-w-6xl grid-cols-1 gap-4 md:grid-cols-2'
-                        : 'mx-auto flex w-full max-w-4xl flex-col gap-4'
+                  'text-[1.125rem] leading-tight font-black whitespace-nowrap text-slate-900 transition-all duration-300 dark:text-white',
+                  isSidebarCollapsed ? 'hidden' : 'opacity-100'
                 )}
               >
-                {renderContent()}
+                Card Settings
+              </h2>
+            </div>
+
+            <div
+              className={cn(
+                'mt-4 mb-3 flex items-center px-2',
+                isSidebarCollapsed ? 'justify-center' : 'justify-between'
+              )}
+            >
+              <h3
+                className={cn(
+                  'text-[.6875rem] font-black tracking-widest whitespace-nowrap text-slate-500 uppercase transition-all duration-300 dark:text-slate-400',
+                  isSidebarCollapsed ? 'hidden' : 'opacity-100'
+                )}
+              >
+                Configuration
+              </h3>
+              <button
+                type="button"
+                onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
+                className="hidden shrink-0 cursor-pointer rounded-xl p-1.5 text-slate-500 transition-colors hover:bg-black/5 md:flex dark:hover:bg-white/5"
+                aria-label={isSidebarCollapsed ? 'Expand settings sidebar' : 'Collapse settings sidebar'}
+              >
+                <Menu className="h-4 w-4" />
+              </button>
+            </div>
+
+            {visibleSettingTabs.map((tab) => (
+              <Link
+                key={tab.id}
+                href={buildEditorSettingsPath(basePath, tab.id as SettingsTabId, cardId)}
+                prefetch={false}
+                onClick={(event) => {
+                  if (event.defaultPrevented) return
+                  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+                  event.preventDefault()
+                  pushEditorPath(buildEditorSettingsPath(basePath, tab.id as SettingsTabId, cardId))
+                }}
+                data-tour-id={settingTabTourIds[tab.id]}
+                className={cn(
+                  'group relative flex w-full items-center overflow-hidden rounded-[1.25rem] px-5 py-4 text-left text-[.8438rem] font-bold transition-all duration-300',
+                  sidebarActiveId === tab.id
+                    ? 'bg-primary-600 border-primary-500/50 dark:bg-primary-500/15 dark:text-primary-400 dark:border-primary-500/30 my-1 scale-[1.02] border text-white shadow-sm'
+                    : 'border border-transparent text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-slate-200',
+                  isSidebarCollapsed ? 'justify-center px-0' : 'gap-3.5'
+                )}
+                title={tab.label}
+              >
+                <tab.icon
+                  className={cn(
+                    'h-4.5 w-4.5 shrink-0',
+                    sidebarActiveId === tab.id ? 'dark:text-primary-400 text-white' : 'text-slate-500'
+                  )}
+                />
+                <span
+                  className={cn(
+                    'truncate whitespace-nowrap transition-all duration-300',
+                    isSidebarCollapsed ? 'w-0 opacity-0 md:hidden' : 'opacity-100'
+                  )}
+                >
+                  {tab.label}
+                </span>
+              </Link>
+            ))}
+
+            {!isTourActive && !showAgent ? (
+              <button
+                type="button"
+                onClick={() => startTour('create_card')}
+                title="Take a tour"
+                className={cn(
+                  'group relative mt-1 flex w-full items-center overflow-hidden rounded-[1.25rem] border border-transparent px-5 py-4 text-left text-[.8438rem] font-bold text-slate-600 transition-all duration-300 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-slate-200',
+                  isSidebarCollapsed ? 'justify-center px-0' : 'gap-3.5'
+                )}
+              >
+                <Compass className="h-4.5 w-4.5 shrink-0 text-slate-500" />
+                <span
+                  className={cn(
+                    'truncate whitespace-nowrap transition-all duration-300',
+                    isSidebarCollapsed ? 'w-0 opacity-0 md:hidden' : 'opacity-100'
+                  )}
+                >
+                  Take a tour
+                </span>
+              </button>
+            ) : null}
+          </div>
+
+          {/* Right Content Area */}
+          <div className="relative z-0 flex flex-1 flex-col bg-transparent pb-10">
+            <div className="bg-primary-500/5 pointer-events-none absolute top-0 right-0 h-125 w-125 rounded-full blur-[9.375rem]" />
+
+            <div id={contentTourId} data-tour-id={contentTourId} className="relative z-10 flex min-h-0 flex-1 flex-col">
+              {/* Section header */}
+              <div className="relative z-10 flex shrink-0 flex-col justify-between gap-6 p-4 sm:p-8 md:flex-row md:items-start md:p-10">
+                <div className="relative z-10 max-w-xl">
+                  <h2 className="mb-2 text-2xl font-black text-slate-900 dark:text-white">
+                    {settingTabs.find((t) => t.id === sidebarActiveId)?.label}
+                  </h2>
+                  <p className="text-[.875rem] leading-relaxed font-medium text-slate-500 dark:text-slate-400">
+                    {headerSubtitle}
+                  </p>
+                </div>
+                {showEnableAll && (
+                  <div className="relative z-10 flex flex-wrap items-center gap-3 self-start">
+                    <div className="flex items-center gap-4 rounded-3xl border border-slate-200 bg-white px-6 py-4 shadow-sm dark:border-white/5 dark:bg-[#070a13]">
+                      <span className="text-[.8125rem] font-bold text-slate-900 dark:text-white">Enable All</span>
+                      <Toggle
+                        checked={activeTab === 'info' ? display.globalEnabled : categoryAllEnabled}
+                        onChange={(enabled) => {
+                          if (activeTab === 'info') {
+                            patchDisplay(
+                              setCategoryEnableAll({ ...display, globalEnabled: enabled }, MY_INFO_FIELDS, enabled)
+                            )
+                            return
+                          }
+                          const keys = CATEGORY_FIELDS[activeTab]
+                          if (!keys) return
+                          patchDisplay(setCategoryEnableAll(display, keys, enabled))
+                        }}
+                      />
+                    </div>
+                    {CATEGORY_FIELDS[activeTab]?.length ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const keys = CATEGORY_FIELDS[activeTab]
+                          if (!keys) return
+                          patchDisplay(setCategoryResetColors(display, keys))
+                          notify.info(
+                            activeTab === 'home'
+                              ? 'Home colors reset — heading/description use global brand defaults (dark: white + primary; light: secondary + primary).'
+                              : 'Colors reset to global Primary / Secondary / Accent.'
+                          )
+                        }}
+                        className="inline-flex items-center gap-2 rounded-3xl border border-slate-200 bg-white px-5 py-4 text-[.8125rem] font-bold text-slate-900 shadow-sm transition-colors hover:bg-slate-50 dark:border-white/5 dark:bg-[#070a13] dark:text-white dark:hover:bg-white/5"
+                      >
+                        <RotateCcw className="h-4 w-4" />
+                        Reset colors
+                      </button>
+                    ) : null}
+                  </div>
+                )}
+              </div>
+
+              {/* Scrollable Grid */}
+              <div className="relative z-10 flex-1 px-4 pb-32 sm:px-8 md:px-10">
+                <div
+                  className={cn(
+                    'animate-in fade-in slide-in-from-bottom-8 fill-mode-both duration-700',
+                    activeTab === 'template' || activeTab === 'integration' || activeTab === 'ai-assistance'
+                      ? ''
+                      : activeTab === 'content-cards' ||
+                          activeTab === 'about-style' ||
+                          activeTab === 'reviews-style' ||
+                          activeTab === 'faq-style'
+                        ? 'mx-auto flex w-full max-w-4xl flex-col gap-4'
+                        : FIELD_CARD_TABS.has(activeTab)
+                          ? 'mx-auto grid w-full max-w-6xl grid-cols-1 gap-4 md:grid-cols-2'
+                          : 'mx-auto flex w-full max-w-4xl flex-col gap-4'
+                  )}
+                >
+                  {COLOR_NOTICE_TABS.has(activeTab) ? (
+                    <div className={FIELD_CARD_TABS.has(activeTab) ? 'md:col-span-2' : ''}>
+                      <CorporateColorNotice owner={corporateOwnerCard} />
+                    </div>
+                  ) : null}
+                  {renderContent()}
+                </div>
               </div>
             </div>
           </div>
         </div>
       </div>
-    </div>
+    </CorporateColorLockProvider>
   )
 }
