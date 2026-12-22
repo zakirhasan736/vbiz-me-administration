@@ -436,6 +436,41 @@ test `src/test/cardPublicListing.test.ts`; admin `src/components/dashboard/vcard
 
 ---
 
+## 2.23 Corporate colors come only from the owner card — backend #61, admin #91
+
+**Request:** in corporate groups no team card should be able to change its colors. The corporate owner card is the
+only place colors are set, and its changes apply to every linked team card automatically, like other shared
+content. vBiz Me admins can't change a team card's colors either, but admin changes to the owner card flow down.
+
+**What was wrong:** the corporate sync treated theme and Card Settings colors as personal, so team cards kept and
+edited their own colors.
+
+**What is shared (owner → team) vs personal:**
+
+| Shared                                                                                                 | Personal                                 |
+| ------------------------------------------------------------------------------------------------------ | ---------------------------------------- |
+| Theme colors (light/dark, default mode)                                                                | Template, layout, corner style, font     |
+| Component colors and styles (buttons, social icons, banners, content/review/FAQ cards, top nav, About) | Wallpaper image/video                    |
+| Wallpaper colors (fill, gradient, pattern, overlay)                                                    | Field content: values, media, visibility |
+| Brand colors in `theme_json`                                                                           |                                          |
+| Every Card Settings field's colors (My Info buttons, links, icons, Home, My Info and Notes popups)     |                                          |
+
+**What changed:**
+
+- Backend: when the owner card's colors are saved (by the owner or an admin), they are copied to every linked team
+  card. A team card's save replaces any color in it with the owner's colors (no admin exception). On server start,
+  every existing team card is made to match its owner once (idempotent).
+- Back Office: on team cards, every color control in Card Settings is locked, with a note that colors come from the
+  owner card. Members can still switch to their own background image/video and edit info, links and visibility.
+  The owner card shows that its colors apply to all team cards.
+
+**Files:** backend `src/utils/corporateColors.ts`, `src/services/corporateColors.service.ts`,
+`src/services/profile.service.ts`, `src/server.ts`, test `src/test/corporateColors.test.ts`; admin
+`src/components/color/corporateColorLock.tsx`, `src/components/color/CustomColorPicker.tsx`,
+`src/components/VCardSetting.tsx`, test `src/components/color/corporateColorLock.test.tsx`.
+
+---
+
 ## 3. How it works now
 
 - **Two audiences, never mixed.** Owner alerts (contact saves, returning customers, notes, 1-on-1, wishes,
