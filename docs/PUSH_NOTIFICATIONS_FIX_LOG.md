@@ -334,6 +334,26 @@ recorded video and audio (with sound) and GIFs in the same announcement.
 
 ---
 
+## 2.18 Scheduled wishes stay a surprise — backend #57
+
+**What was wrong:** leads got an email about a scheduled wish before its send time. Scheduling created a calendar
+event (Zoho/Google) with the lead as the invited guest, so the calendar emailed the lead an invitation right away
+and reminders before the event.
+
+**What changed:** the wish's calendar event goes on the card owner's calendar only, on create and on reschedule
+(`wishCalendarAttendee` in `src/services/crmEvent.service.ts`). Leads now hear nothing until the wish arrives:
+
+- Send now: delivered in the same request.
+- Scheduled: delivered on the exact second (`crmWishScheduler`, claimed only once the time has passed).
+- Moved or cancelled: only the card owner is told.
+
+**Files:** `src/services/crmEvent.service.ts`, test `src/test/wishNoEarlyNotice.test.ts`.
+
+**Note:** wishes scheduled before this deploy already sent their invitation. They are left as they are, because
+removing the lead would email them a cancellation.
+
+---
+
 ## 3. How it works now
 
 - **Two audiences, never mixed.** Owner alerts (contact saves, returning customers, notes, 1-on-1, wishes,
