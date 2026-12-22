@@ -401,6 +401,76 @@ tap reports twice (form + contact file), so each contact alerts at most once per
 
 ---
 
+## 2.21 Required pop-up alert setup when the installed app opens — admin #88
+
+**Request:** when the installed Backoffice or public card app opens, make the pop-up alert setting required
+(Xiaomi: Floating notifications).
+
+**What changed:** `FloatingAlertSetupGate` shows the phone-specific steps (Xiaomi/Redmi/POCO first on those phones,
+then Samsung, other Android and iPhone) in the installed app once notifications are allowed. A website can't read
+or change that setting, so the screen comes back every time the app opens until the person taps "I turned it on"
+(stored per app). It never shows in a browser tab, on desktop, or in the editor preview.
+
+**Files:** `src/components/FloatingAlertSetupGate.tsx`, `src/components/Layout.tsx`,
+`src/profile-app/components/ProfileHomeModals.tsx`, test `src/components/FloatingAlertSetupGate.test.tsx`.
+
+## 2.22 Public / Private listing switch per card — backend #60, admin #87
+
+**Request:** a Public / Private switch next to Visibility. Private cards open by link but are hidden from community
+and public card lists, the landing slider and the sitemap, and are not indexed by Google. New cards start Private.
+
+**What changed:**
+
+- Backend: `Profile.isListed` (default false). The migration sets every existing card to Public. `GET /public-cards`
+  (community page, public card tabs, Global Connection, sitemap, llms.txt) returns only Public cards; the landing
+  slider skips Private ones; card update accepts `isListed`; card data carries `is_listed`.
+- Admin: a Listing switch (Private / Public) under Visibility on owner and staff card tiles. Private card pages and
+  video pages are `noindex`, and their `llms.txt` returns 404.
+
+**Files:** backend `prisma/schema.prisma`, `prisma/migrations/20261222180000_card_public_listing`,
+`src/services/publicCard.service.ts`, `src/services/landingDemoCard.service.ts`, `src/services/profile.service.ts`,
+test `src/test/cardPublicListing.test.ts`; admin `src/components/dashboard/vcard/VCardTeamCard.tsx`,
+`src/components/dashboard/vcard/VCardVisibilityToggle.tsx`, `src/components/admin/AdminDirectoryVCardTeamCard.tsx`,
+`src/lib/seo/publicCardSeo.ts`, `src/lib/seo/loadPublicCardVideoPage.ts`, `src/app/vCard/[slug]/video/page.tsx`,
+`src/app/vCard/[slug]/llms.txt/route.ts`, types, tests.
+
+---
+
+## 2.23 Corporate colors come only from the owner card — backend #61, admin #91
+
+**Request:** in corporate groups no team card should be able to change its colors. The corporate owner card is the
+only place colors are set, and its changes apply to every linked team card automatically, like other shared
+content. vBiz Me admins can't change a team card's colors either, but admin changes to the owner card flow down.
+
+**What was wrong:** the corporate sync treated theme and Card Settings colors as personal, so team cards kept and
+edited their own colors.
+
+**What is shared (owner → team) vs personal:**
+
+| Shared                                                                                                 | Personal                                 |
+| ------------------------------------------------------------------------------------------------------ | ---------------------------------------- |
+| Theme colors (light/dark, default mode)                                                                | Template, layout, corner style, font     |
+| Component colors and styles (buttons, social icons, banners, content/review/FAQ cards, top nav, About) | Wallpaper image/video                    |
+| Wallpaper colors (fill, gradient, pattern, overlay)                                                    | Field content: values, media, visibility |
+| Brand colors in `theme_json`                                                                           |                                          |
+| Every Card Settings field's colors (My Info buttons, links, icons, Home, My Info and Notes popups)     |                                          |
+
+**What changed:**
+
+- Backend: when the owner card's colors are saved (by the owner or an admin), they are copied to every linked team
+  card. A team card's save replaces any color in it with the owner's colors (no admin exception). On server start,
+  every existing team card is made to match its owner once (idempotent).
+- Back Office: on team cards, every color control in Card Settings is locked, with a note that colors come from the
+  owner card. Members can still switch to their own background image/video and edit info, links and visibility.
+  The owner card shows that its colors apply to all team cards.
+
+**Files:** backend `src/utils/corporateColors.ts`, `src/services/corporateColors.service.ts`,
+`src/services/profile.service.ts`, `src/server.ts`, test `src/test/corporateColors.test.ts`; admin
+`src/components/color/corporateColorLock.tsx`, `src/components/color/CustomColorPicker.tsx`,
+`src/components/VCardSetting.tsx`, test `src/components/color/corporateColorLock.test.tsx`.
+
+---
+
 ## 3. How it works now
 
 - **Two audiences, never mixed.** Owner alerts (contact saves, returning customers, notes, 1-on-1, wishes,
