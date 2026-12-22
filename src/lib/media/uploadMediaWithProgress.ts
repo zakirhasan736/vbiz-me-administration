@@ -13,6 +13,9 @@ export type MediaUploadWithProgressResult = {
   url: string
   publicId: string
   attachment?: unknown
+  /** The stored file's type and name (the server may convert video/audio to MP4). */
+  mimeType?: string
+  fileName?: string
 }
 
 export type UploadMediaWithProgressOptions = {
@@ -240,6 +243,8 @@ export async function uploadMediaWithProgress(
             url: parsed.data.url,
             publicId: parsed.data.publicId,
             attachment: parsed.data.attachment,
+            ...(parsed.data.mimeType ? { mimeType: parsed.data.mimeType } : {}),
+            ...(parsed.data.fileName ? { fileName: parsed.data.fileName } : {}),
           })
           return
         }

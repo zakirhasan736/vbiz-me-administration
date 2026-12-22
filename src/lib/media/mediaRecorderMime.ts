@@ -1,20 +1,21 @@
 export type RecordedMediaKind = 'audio' | 'video'
 
-// MP4 (H.264/AAC) first: it plays everywhere, including iPhone texts and Safari. WebM recordings
-// (Chrome's old default) would not open on many phones. Browsers without MP4 recording fall back.
+// H.264/AAC MP4 first where the browser can record it (plays everywhere). Never plain 'video/mp4':
+// Chrome then records VP9/Opus inside MP4, which iPhones play without sound or not at all. The server
+// also converts every recording to H.264/AAC MP4, so the WebM fallback ends up playable too.
 const AUDIO_MIME_CANDIDATES = [
   'audio/mp4;codecs=mp4a.40.2',
-  'audio/mp4',
   'audio/webm;codecs=opus',
   'audio/webm',
+  'audio/mp4',
   'audio/ogg',
 ] as const
 const VIDEO_MIME_CANDIDATES = [
   'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
   'video/mp4;codecs=avc1,mp4a.40.2',
-  'video/mp4',
-  'video/webm;codecs=vp9,opus',
+  'video/mp4;codecs=avc1,opus',
   'video/webm;codecs=vp8,opus',
+  'video/webm;codecs=vp9,opus',
   'video/webm',
 ] as const
 

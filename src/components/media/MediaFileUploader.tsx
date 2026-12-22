@@ -309,9 +309,9 @@ export function MediaFileUploader({
         clearLocalPreview()
         onChange({
           url: result.url,
-          fileName: file.name,
+          fileName: result.fileName || file.name,
           publicId: result.publicId,
-          mimeType: file.type,
+          mimeType: result.mimeType || file.type,
         })
       } catch (err) {
         if (controller.signal.aborted) return
@@ -496,7 +496,6 @@ export function MediaFileUploader({
                     fill
                     mediaClassName="object-cover"
                     controls
-                    muted
                     playsInline
                     skeletonLabel="Loading preview"
                   />
