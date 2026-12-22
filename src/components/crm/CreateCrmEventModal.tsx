@@ -4,8 +4,7 @@ import { ModalPortal } from '@/components/ModalPortal'
 import ProfileOwnerPicker, { type ProfileOwnerSelection } from '@/components/admin/ProfileOwnerPicker'
 import { CrmAudioRecorder } from '@/components/crm/CrmAudioRecorder'
 import { CrmVideoRecorderModal } from '@/components/crm/CrmVideoRecorderModal'
-import { SchedulePersonPicker } from '@/components/crm/SchedulePersonPicker'
-import { useAppSelector } from '@/hooks/redux'
+import { WishLeadPicker, useCardLeadTotal, wishChannels, type WishLead } from '@/components/crm/WishLeadPicker'
 import type { CreateCrmEventSubmitPayload } from '@/lib/buildCreateCrmEventPayload'
 import { MediaUploadError, uploadMediaWithProgress } from '@/lib/media/uploadMediaWithProgress'
 import { wishScopeHint, wishScopeLabel } from '@/lib/meetingScope'
@@ -19,7 +18,6 @@ import {
   viewerTimeZone,
   zonedLocalToUtcMs,
 } from '@/lib/wishSendTime'
-import { useGetCrmLeadsQuery } from '@/redux/features/crm/crm.api'
 import { useGetProfilesQuery, type ApiProfile } from '@/redux/features/profiles/profiles.api'
 import { CRM_EVENT_TYPES, type CrmEvent, type CrmEventAttachment, type CrmEventType } from '@/types/crmEvent'
 import { MEETING_SCOPES, type MeetingScope } from '@/types/meeting'
@@ -134,7 +132,7 @@ function OwnCardsPicker({
   )
 }
 
-function guessResourceType(file: File): 'image' | 'video' | 'audio' | null {
+function guessResourceType(file: { type: string }): 'image' | 'video' | 'audio' | null {
   if (file.type.startsWith('image/')) return 'image'
   if (file.type.startsWith('video/')) return 'video'
   if (file.type.startsWith('audio/')) return 'audio'
@@ -157,18 +155,13 @@ function CreateCrmEventModalContent({
   lockOwner = false,
   allowedScopes = ['global', 'one_to_one', 'group'],
   defaultScope,
-  groupProfileIds = [],
-  groupCompanyUserId = null,
   initialDate,
   initialTime = '10:00 AM',
   initialType = 'Birthday Wish',
   title = 'Create Wish & outreach',
   subtitle = 'Choose a wish type, pick CRM leads, then send it now or schedule it for a specific date and time.',
   cardPicker = 'admin',
-  personSearch = false,
 }: CreateCrmEventModalContentProps) {
-  const sessionUserId = useAppSelector((state) => state.user.user?.id)
-  const useOwnCards = cardPicker === 'own' && !personSearch
   const scopeOptions = useMemo(
     () => (lockOwner ? (['one_to_one'] as MeetingScope[]) : allowedScopes),
     [allowedScopes, lockOwner]
@@ -178,11 +171,21 @@ function CreateCrmEventModalContent({
   const fileRef = useRef<HTMLInputElement>(null)
 
   const [scope, setScope] = useState<MeetingScope>(initialScope)
+  // The card whose CRM leads get the wish. Every send type stays inside this one card.
   const [owner, setOwner] = useState<ProfileOwnerSelection | null>(initialOwner)
-  const [globalHost, setGlobalHost] = useState('vBiz Team')
-  const [includeTeamGroup, setIncludeTeamGroup] = useState(
-    Boolean(groupProfileIds.length || groupCompanyUserId) || useOwnCards
+  const [selectedLeads, setSelectedLeads] = useState<WishLead[]>(() =>
+    initialOwner?.guestUserDataId
+      ? [
+          {
+            id: initialOwner.guestUserDataId,
+            fullName: initialOwner.hostName,
+            email: initialOwner.ownerEmails?.[0] ?? null,
+            phone: null,
+          },
+        ]
+      : []
   )
+  const [confirmAll, setConfirmAll] = useState(false)
   const [eventType, setEventType] = useState<CrmEventType | string>(initialType)
   const [timezone, setTimezone] = useState('America/New_York')
   // Opened from a calendar slot → schedule for that slot; otherwise default to sending now.
@@ -192,7 +195,6 @@ function CreateCrmEventModalContent({
     initialDate ? toTime24(initialTime) || '10:00' : defaultScheduleSlot('America/New_York').time
   )
   const [nowMs, setNowMs] = useState(() => Date.now())
-  const [selectedLeadIds, setSelectedLeadIds] = useState<string[]>([])
   const [description, setDescription] = useState('')
   const [attachments, setAttachments] = useState<CrmEventAttachment[]>([])
   const [uploading, setUploading] = useState(false)
@@ -202,18 +204,22 @@ function CreateCrmEventModalContent({
   const [audioRecording, setAudioRecording] = useState(false)
   const [videoRecorderOpen, setVideoRecorderOpen] = useState(false)
 
-  const { data: leadsPage } = useGetCrmLeadsQuery(
-    { profileId: owner?.profileId || undefined, limit: 100 },
-    { skip: scope !== 'group' }
-  )
-  const crmLeads = leadsPage?.items ?? []
+  const cardId = owner?.profileId || null
+  const { total: cardLeadTotal } = useCardLeadTotal(scope === 'global' ? cardId : null)
+
+  const pickCard = useCallback((next: ProfileOwnerSelection | null) => {
+    setOwner(next ? { ...next, guestUserDataId: null } : null)
+    setSelectedLeads([])
+    setConfirmAll(false)
+  }, [])
 
   const mediaBusy = uploading || audioRecording || videoRecorderOpen
 
   const handleScopeChange = (option: MeetingScope) => {
     setScope(option)
-    if (option === 'one_to_one' && initialOwner) setOwner(initialOwner)
-    if (option !== 'group') setSelectedLeadIds([])
+    setConfirmAll(false)
+    if (option === 'global') setSelectedLeads([])
+    if (option === 'one_to_one') setSelectedLeads((prev) => prev.slice(0, 1))
   }
 
   const hasDescription = description.trim().length > 0
@@ -236,24 +242,45 @@ function CreateCrmEventModalContent({
   const scheduleReady = sendMode === 'now' || (scheduleValid && !scheduleInPast && timeConfirmed)
 
   const audienceReady =
-    scope === 'global'
-      ? globalHost.trim().length > 0
+    Boolean(cardId) &&
+    (scope === 'global'
+      ? confirmAll && (cardLeadTotal ?? 0) > 0
       : scope === 'one_to_one'
-        ? Boolean(owner?.profileId || owner?.guestUserDataId || (lockOwner && owner))
-        : selectedLeadIds.length > 0
+        ? selectedLeads.length === 1
+        : selectedLeads.length > 0)
   // Wish text is the only required content. Image, audio, and video stay optional.
   const canSubmit = scheduleReady && hasDescription && audienceReady
   const submitHint = canSubmit
     ? null
-    : !hasDescription
-      ? 'Write the wish text. Image, audio, and video are optional.'
+    : !cardId
+      ? 'Pick the card first.'
       : !audienceReady
         ? scope === 'one_to_one'
-          ? 'Choose one lead or one card.'
+          ? 'Pick the lead who should get this wish.'
           : scope === 'group'
-            ? 'Select at least one lead.'
-            : 'Enter who the wish is from.'
-        : 'Pick a future date and time.'
+            ? 'Pick at least one lead.'
+            : cardLeadTotal === 0
+              ? 'This card has no leads yet.'
+              : 'Confirm that every lead of this card should get it.'
+        : !hasDescription
+          ? 'Write the wish text. Image, audio, and video are optional.'
+          : 'Pick a future date and time.'
+  const audienceSummary = !cardId
+    ? null
+    : scope === 'global'
+      ? cardLeadTotal != null
+        ? `Sends to all ${cardLeadTotal} lead${cardLeadTotal === 1 ? '' : 's'} of ${owner?.hostName || 'this card'}.`
+        : null
+      : selectedLeads.length
+        ? `Sends to ${
+            selectedLeads.length === 1
+              ? selectedLeads[0]!.fullName
+              : `${selectedLeads.length} leads: ${selectedLeads
+                  .slice(0, 3)
+                  .map((lead) => lead.fullName)
+                  .join(', ')}${selectedLeads.length > 3 ? '…' : ''}`
+          } (${wishChannels(selectedLeads)}).`
+        : null
 
   const uploadAttachmentFile = useCallback(
     async (file: File) => {
@@ -264,12 +291,14 @@ function CreateCrmEventModalContent({
         attachmentType: 'crm_event',
         onProgress: setUploadProgress,
       })
+      // Use what the server stored: recordings are converted to MP4 (H.264/AAC) so they play with sound.
+      const storedType = result.mimeType || file.type || ''
       const attachment: CrmEventAttachment = {
         url: result.url,
-        fileName: file.name,
-        mimeType: file.type || null,
+        fileName: result.fileName || file.name,
+        mimeType: storedType || null,
         publicId: result.publicId || null,
-        resourceType: guessResourceType(file),
+        resourceType: guessResourceType({ type: storedType }),
       }
       setAttachments((prev) => [...prev, attachment])
     },
@@ -322,29 +351,20 @@ function CreateCrmEventModalContent({
     if (!canSubmit || isSubmitting || mediaBusy) return
 
     try {
-      const leadIds =
-        scope === 'group'
-          ? selectedLeadIds
-          : scope === 'one_to_one' && owner?.guestUserDataId
-            ? [owner.guestUserDataId]
-            : []
+      // Exactly the leads picked (none for "All leads": the server takes every lead of the card).
+      const leadIds = scope === 'global' ? [] : selectedLeads.map((lead) => lead.id)
+      const single = scope === 'one_to_one' ? selectedLeads[0] : undefined
       const created = await onSubmit({
         scope,
-        owner,
-        groupProfileIds:
-          scope === 'group'
-            ? includeTeamGroup && groupCompanyUserId
-              ? undefined
-              : groupProfileIds.length
-                ? groupProfileIds
-                : owner
-                  ? [owner.profileId]
-                  : []
-            : undefined,
-        companyUserId:
-          scope === 'group' && includeTeamGroup
-            ? groupCompanyUserId || (useOwnCards ? sessionUserId || null : null)
-            : null,
+        owner: owner
+          ? {
+              ...owner,
+              guestUserDataId: single?.id ?? null,
+              ...(single && !lockOwner ? { ownerEmails: single.email ? [single.email] : [] } : {}),
+            }
+          : null,
+        groupProfileIds: scope === 'group' && cardId ? [cardId] : undefined,
+        companyUserId: null,
         type: eventType,
         // "Send now": the server stamps the current time in this timezone.
         date: sendMode === 'now' ? todayInZone(timezone) : eventDate,
@@ -353,9 +373,9 @@ function CreateCrmEventModalContent({
         sendNow: sendMode === 'now',
         description: description.trim(),
         attachments,
-        globalHost: scope === 'global' ? globalHost.trim() : undefined,
+        globalHost: scope === 'global' ? owner?.hostName?.trim() || undefined : undefined,
         recipientLeadIds: leadIds,
-        guestUserDataId: leadIds[0] || owner?.guestUserDataId || null,
+        guestUserDataId: single?.id ?? null,
       })
       // Success → brief confirmation, then auto-close. Errors keep the popup open.
       if (created !== undefined && created !== null) {
@@ -404,9 +424,21 @@ function CreateCrmEventModalContent({
 
           <form onSubmit={(e) => void handleSubmit(e)} className="flex min-h-0 flex-1 flex-col">
             <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-5">
+              {lockOwner && owner ? (
+                <div className="rounded-2xl border border-slate-200/80 bg-slate-50 px-4 py-3 dark:border-white/10 dark:bg-white/5">
+                  <p className="text-[10px] font-semibold tracking-wide text-slate-400 uppercase">Lead</p>
+                  <p className="mt-1 text-sm font-semibold text-slate-900 dark:text-white">{owner.hostName}</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">{owner.identity}</p>
+                </div>
+              ) : cardPicker === 'admin' ? (
+                <ProfileOwnerPicker value={owner} onChange={pickCard} label="Card" listClassName="max-h-40" required />
+              ) : (
+                <OwnCardsPicker value={owner} onChange={pickCard} label="Card" />
+              )}
+
               {scopeOptions.length > 1 ? (
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-semibold tracking-wide text-slate-400 uppercase">Wish type</label>
+                  <label className="text-[10px] font-semibold tracking-wide text-slate-400 uppercase">Send to</label>
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                     {scopeOptions.map((option) => (
                       <button
@@ -430,120 +462,41 @@ function CreateCrmEventModalContent({
                 </div>
               ) : null}
 
-              {scope === 'global' ? (
+              {lockOwner ? null : scope === 'global' ? (
+                cardId ? (
+                  <label
+                    className="flex items-start gap-3 rounded-2xl border border-amber-200/80 bg-amber-50 px-4 py-3 dark:border-amber-500/20 dark:bg-amber-500/10"
+                    data-testid="wish-confirm-all"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={confirmAll}
+                      disabled={!cardLeadTotal}
+                      onChange={(e) => setConfirmAll(e.target.checked)}
+                      className="mt-1"
+                    />
+                    <span className="text-xs leading-relaxed font-semibold text-amber-900 dark:text-amber-100">
+                      {cardLeadTotal == null
+                        ? 'Counting this card’s leads…'
+                        : cardLeadTotal === 0
+                          ? 'This card has no leads yet.'
+                          : `Yes, send to all ${cardLeadTotal} lead${cardLeadTotal === 1 ? '' : 's'} of ${owner?.hostName || 'this card'}.`}
+                    </span>
+                  </label>
+                ) : null
+              ) : (
                 <div className="space-y-1.5">
                   <label className="text-[10px] font-semibold tracking-wide text-slate-400 uppercase">
-                    Sender label
+                    {scope === 'one_to_one' ? 'Lead' : `Leads (${selectedLeads.length} selected)`}
                   </label>
-                  <input
-                    value={globalHost}
-                    onChange={(e) => setGlobalHost(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-medium text-slate-800 outline-none dark:border-white/10 dark:bg-[#101826] dark:text-white"
+                  <WishLeadPicker
+                    mode={scope === 'one_to_one' ? 'one' : 'many'}
+                    profileId={cardId}
+                    selected={selectedLeads}
+                    onChange={setSelectedLeads}
                   />
-                  <p className="text-[11px] text-slate-500">
-                    Sends to all qualified CRM leads in your current CRM at the scheduled USA time.
-                  </p>
                 </div>
-              ) : null}
-
-              {lockOwner && owner ? (
-                <div className="rounded-2xl border border-slate-200/80 bg-slate-50 px-4 py-3 dark:border-white/10 dark:bg-white/5">
-                  <p className="text-[10px] font-semibold tracking-wide text-slate-400 uppercase">Lead / card</p>
-                  <p className="mt-1 text-sm font-semibold text-slate-900 dark:text-white">{owner.hostName}</p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">{owner.identity}</p>
-                </div>
-              ) : scope === 'one_to_one' || scope === 'group' ? (
-                personSearch || useOwnCards ? (
-                  <SchedulePersonPicker
-                    value={owner}
-                    onChange={(next) => {
-                      setOwner(next)
-                      if (scope === 'one_to_one' && next?.guestUserDataId) {
-                        setSelectedLeadIds([next.guestUserDataId])
-                      }
-                    }}
-                    label={scope === 'group' ? 'Primary lead / card (optional anchor)' : 'CRM lead (single wish)'}
-                    defaultProfileId={initialOwner?.profileId}
-                  />
-                ) : (
-                  <ProfileOwnerPicker
-                    value={owner}
-                    onChange={setOwner}
-                    label="Card for this wish"
-                    listClassName="max-h-40"
-                    required={scope !== 'group'}
-                  />
-                )
-              ) : useOwnCards ? (
-                <OwnCardsPicker value={owner} onChange={setOwner} label="Card context (optional)" />
-              ) : null}
-
-              {scope === 'group' ? (
-                <div className="space-y-2">
-                  <label className="text-[10px] font-semibold tracking-wide text-slate-400 uppercase">
-                    Select CRM leads ({selectedLeadIds.length} selected)
-                  </label>
-                  <div className="max-h-48 overflow-y-auto rounded-2xl border border-slate-200/80 dark:border-white/10">
-                    {crmLeads.length === 0 ? (
-                      <p className="px-3 py-3 text-xs text-slate-400">No CRM leads found yet.</p>
-                    ) : (
-                      <ul className="divide-y divide-slate-100 dark:divide-white/5">
-                        {crmLeads.map((lead) => {
-                          const checked = selectedLeadIds.includes(lead.id)
-                          return (
-                            <li key={lead.id}>
-                              <label className="flex cursor-pointer items-start gap-3 px-3 py-2.5 hover:bg-slate-50 dark:hover:bg-white/5">
-                                <input
-                                  type="checkbox"
-                                  checked={checked}
-                                  onChange={() => {
-                                    setSelectedLeadIds((prev) =>
-                                      checked ? prev.filter((id) => id !== lead.id) : [...prev, lead.id]
-                                    )
-                                    if (!owner) {
-                                      setOwner({
-                                        profileId: lead.vCardId,
-                                        hostName: lead.fullName,
-                                        ownerEmails: lead.email ? [lead.email] : [],
-                                        identity: lead.vCardName,
-                                        guestUserDataId: lead.id,
-                                      })
-                                    }
-                                  }}
-                                  className="mt-1"
-                                />
-                                <span className="min-w-0">
-                                  <span className="block text-sm font-semibold text-slate-900 dark:text-white">
-                                    {lead.fullName}
-                                  </span>
-                                  <span className="block text-[11px] text-slate-500">
-                                    {[lead.email, lead.phoneNumber, lead.vCardName].filter(Boolean).join(' · ')}
-                                  </span>
-                                </span>
-                              </label>
-                            </li>
-                          )
-                        })}
-                      </ul>
-                    )}
-                  </div>
-                </div>
-              ) : null}
-
-              {scope === 'group' && !lockOwner && (groupCompanyUserId || useOwnCards) ? (
-                <label className="flex items-start gap-3 rounded-2xl border border-slate-200/80 bg-slate-50 px-4 py-3 dark:border-white/10 dark:bg-white/5">
-                  <input
-                    type="checkbox"
-                    checked={includeTeamGroup}
-                    onChange={(e) => setIncludeTeamGroup(e.target.checked)}
-                    className="mt-1"
-                  />
-                  <span className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-                    Also attach related team cards for owner CRM confirmation (leads above still control who receives
-                    the wish).
-                  </span>
-                </label>
-              ) : null}
+              )}
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5 sm:col-span-2">
@@ -802,6 +755,17 @@ function CreateCrmEventModalContent({
               </div>
             </div>
 
+            {audienceSummary ? (
+              <p
+                className="mb-2 rounded-xl bg-rose-50 px-3 py-2 text-[11px] font-semibold text-rose-900 dark:bg-rose-500/10 dark:text-rose-100"
+                data-testid="wish-audience-summary"
+              >
+                {audienceSummary}
+                {attachments.length
+                  ? ` Includes ${attachments.length} file${attachments.length === 1 ? '' : 's'}.`
+                  : ''}
+              </p>
+            ) : null}
             {submitHint ? (
               <p className="shrink-0 border-t border-slate-100 px-6 pt-3 text-[11px] font-medium text-slate-500 dark:border-white/5 dark:text-slate-400">
                 {submitHint}

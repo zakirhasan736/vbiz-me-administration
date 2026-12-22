@@ -5,7 +5,23 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/hooks/redux', () => ({ useAppSelector: () => 'user_1' }))
-vi.mock('@/redux/features/crm/crm.api', () => ({ useGetCrmLeadsQuery: () => ({ data: { items: [] } }) }))
+const leadRows = [
+  {
+    id: 'lead_ada',
+    fullName: 'Ada Lovelace',
+    email: 'ada@example.com',
+    phoneNumber: '+12035550101',
+    vCardId: 'card_1',
+  },
+  { id: 'lead_grace', fullName: 'Grace Hopper', email: 'grace@example.com', phoneNumber: null, vCardId: 'card_1' },
+  { id: 'lead_none', fullName: 'No Contact', email: null, phoneNumber: null, vCardId: 'card_1' },
+]
+vi.mock('@/redux/features/crm/crm.api', () => ({
+  useGetCrmLeadsQuery: (args: { profileId?: string } | undefined, opts?: { skip?: boolean }) =>
+    opts?.skip || !args?.profileId
+      ? { data: undefined, isFetching: false }
+      : { data: { items: leadRows, total: leadRows.length, skip: 0, limit: 50, hasMore: false }, isFetching: false },
+}))
 vi.mock('@/redux/features/profiles/profiles.api', () => ({ useGetProfilesQuery: () => ({ data: { items: [] } }) }))
 vi.mock('@/components/admin/ProfileOwnerPicker', () => ({
   default: ({ onChange }: { onChange: (next: unknown) => void }) => (
@@ -129,18 +145,78 @@ describe('CreateCrmEventModal send timing', () => {
     expect(button(host, /^Schedule wish$/).disabled).toBe(true)
   })
 
-  it('enables send now for a single wish when a card is selected without a lead id', () => {
-    const host = render(async () => ({}), {
+  it('a single wish needs one picked lead; picking only a card is not enough', async () => {
+    const onSubmit = vi.fn(async () => ({}))
+    const host = render(onSubmit, { lockOwner: false, initialOwner: null, cardPicker: 'admin' })
+    setValue(host.querySelector('textarea')!, 'Happy birthday!')
+    expect(host.textContent).toContain('Pick the card first.')
+    act(() => button(host, /^Pick card$/).click())
+    // Card alone must NOT be sendable (it used to reach every lead of the card).
+    expect(button(host, /^Send now$/).disabled).toBe(true)
+    expect(host.textContent).toContain('Pick the lead who should get this wish.')
+    // Card owners are never listed, only the card's leads.
+    const options = Array.from(host.querySelectorAll<HTMLButtonElement>('[data-testid="wish-lead-option"]'))
+    expect(options.map((o) => o.textContent)).toEqual([
+      expect.stringContaining('Ada Lovelace'),
+      expect.stringContaining('Grace Hopper'),
+      expect.stringContaining('No Contact'),
+    ])
+    expect(options[2]!.disabled).toBe(true)
+    act(() => options[0]!.click())
+    expect(host.querySelector('[data-testid="wish-audience-summary"]')?.textContent).toContain(
+      'Sends to Ada Lovelace (email + text).'
+    )
+    await act(async () => button(host, /^Send now$/).click())
+    const payload = (onSubmit.mock.calls[0] as unknown as [CreateCrmEventSubmitPayload])[0]
+    expect(payload.scope).toBe('one_to_one')
+    expect(payload.recipientLeadIds).toEqual(['lead_ada'])
+    expect(payload.guestUserDataId).toBe('lead_ada')
+    expect(payload.owner?.profileId).toBe('card_1')
+  })
+
+  it('selected leads sends exactly the ticked leads', async () => {
+    const onSubmit = vi.fn(async () => ({}))
+    const host = render(onSubmit, {
       lockOwner: false,
       initialOwner: null,
-      allowedScopes: ['one_to_one'],
-      defaultScope: 'one_to_one',
+      cardPicker: 'admin',
+      defaultScope: 'group',
+      allowedScopes: ['one_to_one', 'group', 'global'],
     })
-    setValue(host.querySelector('textarea')!, 'Happy birthday!')
-    expect(button(host, /^Send now$/).disabled).toBe(true)
-    expect(host.textContent).toContain('Choose one lead or one card')
+    setValue(host.querySelector('textarea')!, 'Thanks!')
     act(() => button(host, /^Pick card$/).click())
-    expect(button(host, /^Send now$/).disabled).toBe(false)
+    const options = Array.from(host.querySelectorAll<HTMLButtonElement>('[data-testid="wish-lead-option"]'))
+    act(() => options[0]!.click())
+    act(() => options[1]!.click())
+    await act(async () => button(host, /^Send now$/).click())
+    const payload = (onSubmit.mock.calls[0] as unknown as [CreateCrmEventSubmitPayload])[0]
+    expect(payload.scope).toBe('group')
+    expect(payload.recipientLeadIds).toEqual(['lead_ada', 'lead_grace'])
+    expect(payload.groupProfileIds).toEqual(['card_1'])
+  })
+
+  it('all leads covers one card and must be confirmed with the count', async () => {
+    const onSubmit = vi.fn(async () => ({}))
+    const host = render(onSubmit, {
+      lockOwner: false,
+      initialOwner: null,
+      cardPicker: 'admin',
+      defaultScope: 'global',
+      allowedScopes: ['one_to_one', 'group', 'global'],
+    })
+    setValue(host.querySelector('textarea')!, 'Happy holidays!')
+    act(() => button(host, /^Pick card$/).click())
+    expect(button(host, /^Send now$/).disabled).toBe(true)
+    const confirm = host.querySelector<HTMLInputElement>('[data-testid="wish-confirm-all"] input')!
+    expect(host.querySelector('[data-testid="wish-confirm-all"]')?.textContent).toContain(
+      'send to all 3 leads of Jordan Lee'
+    )
+    act(() => confirm.click())
+    await act(async () => button(host, /^Send now$/).click())
+    const payload = (onSubmit.mock.calls[0] as unknown as [CreateCrmEventSubmitPayload])[0]
+    expect(payload.scope).toBe('global')
+    expect(payload.recipientLeadIds).toEqual([])
+    expect(payload.owner?.profileId).toBe('card_1')
   })
 
   it('opens on the calendar slot it was launched from', () => {

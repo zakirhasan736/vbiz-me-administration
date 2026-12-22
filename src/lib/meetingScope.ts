@@ -24,23 +24,23 @@ export function meetingScopeLabel(scope: MeetingScope): string {
 export function wishScopeLabel(scope: MeetingScope): string {
   switch (scope) {
     case 'global':
-      return 'Global wish'
+      return 'All leads'
     case 'group':
-      return 'Grouped wish'
+      return 'Selected leads'
     case 'one_to_one':
     default:
-      return 'Single wish'
+      return 'One lead'
   }
 }
 
 export function wishScopeHint(scope: MeetingScope): string {
   switch (scope) {
     case 'global':
-      return 'Sends the wish text to every lead in CRM, including when you are signed in as admin. Image, audio, and video are optional.'
+      return 'Every lead of the card you picked gets it. Leads of other cards never do.'
     case 'group':
-      return 'Pick the leads who should receive it. Only the wish text is required.'
+      return 'Tick the leads of this card who should get it.'
     case 'one_to_one':
     default:
-      return 'Pick one lead, or one card to reach that card’s saved leads. Only the wish text is required.'
+      return 'Only the one lead you pick gets it.'
   }
 }

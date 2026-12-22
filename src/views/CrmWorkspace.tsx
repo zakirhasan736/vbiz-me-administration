@@ -115,12 +115,6 @@ export default function CrmWorkspace() {
     )
   }
 
-  const eventScopes = isStaff
-    ? undefined
-    : isCorporateBackOffice
-      ? (['one_to_one', 'group'] as MeetingScopeTuple)
-      : (['one_to_one'] as MeetingScopeTuple)
-
   return (
     <div className="mx-auto w-full max-w-6xl min-w-0 overflow-x-hidden px-3 py-5 sm:px-4 sm:py-8 md:px-6">
       <div className="mb-5 sm:mb-6">
@@ -241,8 +235,9 @@ export default function CrmWorkspace() {
         <CrmEventsBoard
           cardPicker={isStaff ? 'admin' : 'own'}
           personSearch
-          allowedScopes={eventScopes ? [...eventScopes] : undefined}
-          defaultScope={isStaff ? 'global' : 'one_to_one'}
+          // Every account can send to one lead, selected leads, or all leads of one card (own CRM).
+          allowedScopes={['one_to_one', 'group', 'global']}
+          defaultScope="one_to_one"
           focusEventId={focusTarget?.tab === 'events' ? focusTarget.id : null}
           onFocusConsumed={() => setFocusTarget(null)}
         />
@@ -250,5 +245,3 @@ export default function CrmWorkspace() {
     </div>
   )
 }
-
-type MeetingScopeTuple = readonly ['one_to_one'] | readonly ['one_to_one', 'group']
