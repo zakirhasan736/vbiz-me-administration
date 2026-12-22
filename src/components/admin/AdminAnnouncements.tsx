@@ -13,7 +13,7 @@ import {
 } from '@/components/admin/AdminAnnouncementsSkeleton'
 import ProfileOwnerPicker, { type ProfileOwnerSelection } from '@/components/admin/ProfileOwnerPicker'
 import { ScheduleMeetingModal } from '@/components/admin/ScheduleMeetingModal'
-import { MediaFileUploader } from '@/components/media/MediaFileUploader'
+import { AnnouncementMediaListEditor } from '@/components/media/AnnouncementMediaListEditor'
 import { describeAnnouncementAudience } from '@/lib/announcementAudience'
 import {
   announcementListStatusLabel,
@@ -23,7 +23,7 @@ import {
   isUpcomingAnnouncement,
   isWarningListItem,
 } from '@/lib/announcementListFilters'
-import { announcementMediaKindFromFile, type AnnouncementMediaKind } from '@/lib/announcementMedia'
+import { announcementMediaMeta, readAnnouncementMediaList, type AnnouncementMediaItem } from '@/lib/announcementMedia'
 import { meetLinkLabel } from '@/lib/scheduleMeetingNotifications'
 import { submitScheduleMeeting } from '@/lib/submitScheduleMeeting'
 import { notify } from '@/lib/toast/toast'
@@ -105,19 +105,16 @@ function AnnouncementAudienceBadges({ notice }: { notice: Announcement }) {
 type BannerDraft = {
   text: string
   type: AnnouncementType
-  targetType: 'all' | 'specific'
-  mediaUrl: string
-  mediaKind: AnnouncementMediaKind | ''
-  mediaName: string
+  /** all = everyone; specific = one card owner; group = several card owners (one notice each). */
+  targetType: 'all' | 'specific' | 'group'
+  media: AnnouncementMediaItem[]
 }
 
 const EMPTY_BANNER_DRAFT: BannerDraft = {
   text: '',
   type: 'info',
   targetType: 'all',
-  mediaUrl: '',
-  mediaKind: '',
-  mediaName: '',
+  media: [],
 }
 
 export default function AdminAnnouncements() {
@@ -144,27 +141,21 @@ export default function AdminAnnouncements() {
   const [onlyBackoffice, setOnlyBackoffice] = useState(false)
   const [startsAtLocal, setStartsAtLocal] = useState('')
   const [bannerOwner, setBannerOwner] = useState<ProfileOwnerSelection | null>(null)
+  const [groupOwners, setGroupOwners] = useState<ProfileOwnerSelection[]>([])
   const [editingAnnouncementId, setEditingAnnouncementId] = useState<string | null>(null)
   const [busyAnnouncementId, setBusyAnnouncementId] = useState<string | null>(null)
 
   const announcementText = bannerDraft?.text ?? liveAnnouncement?.body ?? ''
   const announcementType = bannerDraft?.type ?? liveAnnouncement?.type ?? 'info'
   const announcementTargetType = bannerDraft?.targetType ?? liveAnnouncement?.targetType ?? 'all'
+  const announcementMedia = bannerDraft?.media ?? readAnnouncementMediaList(liveAnnouncement?.meta)
 
   const patchBannerDraft = (patch: Partial<BannerDraft>) => {
     setBannerDraft({
       text: bannerDraft?.text ?? liveAnnouncement?.body ?? '',
       type: bannerDraft?.type ?? liveAnnouncement?.type ?? 'info',
       targetType: bannerDraft?.targetType ?? liveAnnouncement?.targetType ?? 'all',
-      mediaUrl: bannerDraft?.mediaUrl ?? liveAnnouncement?.meta?.mediaUrl ?? '',
-      mediaKind:
-        bannerDraft?.mediaKind ??
-        (liveAnnouncement?.meta?.mediaKind === 'audio' ||
-        liveAnnouncement?.meta?.mediaKind === 'video' ||
-        liveAnnouncement?.meta?.mediaKind === 'gif'
-          ? liveAnnouncement.meta.mediaKind
-          : ''),
-      mediaName: bannerDraft?.mediaName ?? '',
+      media: bannerDraft?.media ?? readAnnouncementMediaList(liveAnnouncement?.meta),
       ...patch,
     })
   }
@@ -172,6 +163,7 @@ export default function AdminAnnouncements() {
   const resetBannerEditor = () => {
     setBannerDraft(EMPTY_BANNER_DRAFT)
     setBannerOwner(null)
+    setGroupOwners([])
     setOnlyBackoffice(false)
     setStartsAtLocal('')
     setEditingAnnouncementId(null)
@@ -184,12 +176,7 @@ export default function AdminAnnouncements() {
       text: notice.body,
       type: notice.type,
       targetType: notice.targetType,
-      mediaUrl: notice.meta?.mediaUrl || '',
-      mediaKind:
-        notice.meta?.mediaKind === 'audio' || notice.meta?.mediaKind === 'video' || notice.meta?.mediaKind === 'gif'
-          ? notice.meta.mediaKind
-          : '',
-      mediaName: '',
+      media: readAnnouncementMediaList(notice.meta),
     })
     setOnlyBackoffice(notice.meta?.showPublic !== '1')
     setStartsAtLocal(notice.startsAt ? toDateTimeLocalValue(notice.startsAt) : '')
@@ -276,6 +263,18 @@ export default function AdminAnnouncements() {
       return
     }
 
+    if (announcementTargetType === 'group') {
+      if (!groupOwners.length) {
+        setFormError('Select the card owners who should receive this announcement.')
+        return
+      }
+      const missing = groupOwners.filter((owner) => !owner.ownerEmails.length)
+      if (missing.length) {
+        setFormError(`${missing.map((owner) => owner.hostName).join(', ')}: no linked owner login email.`)
+        return
+      }
+    }
+
     if (announcementTargetType === 'specific') {
       if (!bannerOwner) {
         setFormError('Select the card owner who should receive this announcement.')
@@ -293,7 +292,10 @@ export default function AdminAnnouncements() {
         : undefined
       const nextMeta = Object.fromEntries(
         Object.entries(existingMeta || {}).filter(
-          ([key]) => !['showPublic', 'sendPush', 'profileId', 'onlyBackoffice', 'mediaUrl', 'mediaKind'].includes(key)
+          ([key]) =>
+            !['showPublic', 'sendPush', 'profileId', 'onlyBackoffice', 'mediaUrl', 'mediaKind', 'mediaList'].includes(
+              key
+            )
         )
       )
       if (onlyBackoffice) {
@@ -307,26 +309,50 @@ export default function AdminAnnouncements() {
       if (announcementTargetType === 'specific' && bannerOwner?.profileId) {
         nextMeta.profileId = bannerOwner.profileId
       }
-      const draftMediaUrl = (bannerDraft?.mediaUrl ?? liveAnnouncement?.meta?.mediaUrl ?? '').trim()
-      const draftMediaKind = bannerDraft?.mediaKind || liveAnnouncement?.meta?.mediaKind || ''
-      if (draftMediaUrl && (draftMediaKind === 'audio' || draftMediaKind === 'video' || draftMediaKind === 'gif')) {
-        nextMeta.mediaUrl = draftMediaUrl
-        nextMeta.mediaKind = draftMediaKind
-      }
-      const payload = {
+      Object.assign(nextMeta, announcementMediaMeta(announcementMedia))
+      const base = {
         type: announcementType,
         kind: announcementType === 'warning' ? 'warning' : 'announcement',
         title: defaultTitle(announcementType),
         body,
-        targetType: announcementTargetType,
-        targetEmails: announcementTargetType === 'specific' ? bannerOwner?.ownerEmails || [] : [],
         startsAt: startsAtLocal ? new Date(startsAtLocal).toISOString() : null,
-        meta: nextMeta,
       } as const
-      if (editingAnnouncementId) {
-        await updateAnnouncement({ id: editingAnnouncementId, body: payload }).unwrap()
+      if (announcementTargetType === 'group' && !editingAnnouncementId) {
+        // Selected cards: one card-specific notice per owner, so each card shows it and each owner
+        // gets their own push/email exactly like a single-card announcement.
+        const failed: string[] = []
+        for (const owner of groupOwners) {
+          try {
+            await createAnnouncement({
+              ...base,
+              status: 'active',
+              targetType: 'specific',
+              targetEmails: owner.ownerEmails,
+              meta: { ...nextMeta, profileId: owner.profileId },
+            }).unwrap()
+          } catch {
+            failed.push(owner.hostName)
+          }
+        }
+        if (failed.length) {
+          setFormError(
+            `Sent to ${groupOwners.length - failed.length} of ${groupOwners.length}. Failed: ${failed.join(', ')}.`
+          )
+          return
+        }
+        notify.success(`Announcement sent to ${groupOwners.length} card owner${groupOwners.length === 1 ? '' : 's'}.`)
       } else {
-        await createAnnouncement({ ...payload, status: 'active' }).unwrap()
+        const payload = {
+          ...base,
+          targetType: announcementTargetType === 'group' ? 'specific' : announcementTargetType,
+          targetEmails: announcementTargetType === 'specific' ? bannerOwner?.ownerEmails || [] : [],
+          meta: nextMeta,
+        } as const
+        if (editingAnnouncementId) {
+          await updateAnnouncement({ id: editingAnnouncementId, body: payload }).unwrap()
+        } else {
+          await createAnnouncement({ ...payload, status: 'active' }).unwrap()
+        }
       }
 
       setIsSaved(true)
@@ -573,32 +599,41 @@ export default function AdminAnnouncements() {
 
             <div className="space-y-2">
               <label className="text-[9px] font-black tracking-wider text-slate-400 uppercase">Target audience</label>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => patchBannerDraft({ targetType: 'all' })}
-                  className={cn(
-                    'flex-1 rounded-xl border py-2 text-[10px] font-black tracking-wider uppercase',
-                    announcementTargetType === 'all'
-                      ? 'border-transparent bg-slate-900 text-white dark:bg-white dark:text-slate-900'
-                      : 'border-slate-200/60 bg-slate-50 text-slate-500 dark:border-white/5 dark:bg-slate-900'
-                  )}
-                >
-                  All users
-                </button>
-                <button
-                  type="button"
-                  onClick={() => patchBannerDraft({ targetType: 'specific' })}
-                  className={cn(
-                    'flex-1 rounded-xl border py-2 text-[10px] font-black tracking-wider uppercase',
-                    announcementTargetType === 'specific'
-                      ? 'border-transparent bg-slate-900 text-white dark:bg-white dark:text-slate-900'
-                      : 'border-slate-200/60 bg-slate-50 text-slate-500 dark:border-white/5 dark:bg-slate-900'
-                  )}
-                >
-                  Specific card owner
-                </button>
+              <div className="grid grid-cols-3 gap-2">
+                {(
+                  [
+                    ['all', 'All users'],
+                    ['specific', 'Single card'],
+                    ['group', 'Selected cards'],
+                  ] as const
+                ).map(([value, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    // An existing notice belongs to one audience; group sends create one notice per card.
+                    disabled={value === 'group' && Boolean(editingAnnouncementId)}
+                    onClick={() => {
+                      patchBannerDraft({ targetType: value })
+                      setFormError(null)
+                    }}
+                    className={cn(
+                      'rounded-xl border py-2 text-[10px] font-black tracking-wider uppercase disabled:opacity-40',
+                      announcementTargetType === value
+                        ? 'border-transparent bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+                        : 'border-slate-200/60 bg-slate-50 text-slate-500 dark:border-white/5 dark:bg-slate-900'
+                    )}
+                  >
+                    {label}
+                  </button>
+                ))}
               </div>
+              <p className="text-[11px] font-medium text-slate-500">
+                {announcementTargetType === 'all'
+                  ? 'Every card and back office gets it.'
+                  : announcementTargetType === 'specific'
+                    ? 'Only the one card owner you pick gets it, on their card and back office.'
+                    : 'Each card owner you add gets it on their own card and back office.'}
+              </p>
               {announcementTargetType === 'specific' && (
                 <ProfileOwnerPicker
                   value={bannerOwner}
@@ -610,6 +645,45 @@ export default function AdminAnnouncements() {
                   listClassName="max-h-56"
                   includeDrafts
                 />
+              )}
+              {announcementTargetType === 'group' && (
+                <div className="space-y-2" data-testid="announcement-group-owners">
+                  {groupOwners.length ? (
+                    <ul className="flex flex-wrap gap-1.5">
+                      {groupOwners.map((owner) => (
+                        <li
+                          key={owner.profileId}
+                          className="inline-flex items-center gap-1 rounded-full bg-indigo-50 py-1 pr-1 pl-3 text-[11px] font-bold text-indigo-800 dark:bg-indigo-500/15 dark:text-indigo-200"
+                        >
+                          {owner.hostName}
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setGroupOwners((prev) => prev.filter((row) => row.profileId !== owner.profileId))
+                            }
+                            className="rounded-full p-0.5 hover:bg-indigo-100 dark:hover:bg-white/10"
+                            aria-label={`Remove ${owner.hostName}`}
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                  <ProfileOwnerPicker
+                    value={null}
+                    onChange={(owner) => {
+                      if (!owner?.profileId) return
+                      setGroupOwners((prev) =>
+                        prev.some((row) => row.profileId === owner.profileId) ? prev : [...prev, owner]
+                      )
+                      setFormError(null)
+                    }}
+                    label={`Add card owners (${groupOwners.length} selected)`}
+                    listClassName="max-h-56"
+                    includeDrafts
+                  />
+                </div>
               )}
             </div>
 
@@ -624,26 +698,11 @@ export default function AdminAnnouncements() {
             </div>
 
             <div className="space-y-2">
-              <p className="text-[9px] font-black tracking-wider text-slate-400 uppercase">Audio, video, or GIF</p>
-              <MediaFileUploader
-                value={(bannerDraft?.mediaUrl ?? liveAnnouncement?.meta?.mediaUrl) || null}
-                fileName={bannerDraft?.mediaName || null}
-                accept="image/gif,video/*,audio/*"
-                recordable
-                label="Add a GIF, video, or audio file, or record one"
-                hint="Optional. Cards and the back office open it in a full-screen popup. Text-only stays a banner."
-                onChange={(next) => {
-                  if (!next?.url) {
-                    patchBannerDraft({ mediaUrl: '', mediaKind: '', mediaName: '' })
-                    return
-                  }
-                  const kind = announcementMediaKindFromFile({ name: next.fileName, type: next.mimeType }, next.url)
-                  if (!kind) {
-                    patchBannerDraft({ mediaUrl: '', mediaKind: '', mediaName: '' })
-                    return
-                  }
-                  patchBannerDraft({ mediaUrl: next.url, mediaKind: kind, mediaName: next.fileName })
-                }}
+              <p className="text-[9px] font-black tracking-wider text-slate-400 uppercase">Video, audio and GIFs</p>
+              <AnnouncementMediaListEditor
+                items={announcementMedia}
+                onChange={(next) => patchBannerDraft({ media: next })}
+                profileId={announcementTargetType === 'specific' ? bannerOwner?.profileId : null}
               />
             </div>
 

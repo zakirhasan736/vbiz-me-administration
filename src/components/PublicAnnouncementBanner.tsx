@@ -259,6 +259,7 @@ export default function PublicAnnouncementBanner({ profileId, placement = 'chrom
           body={openBanner.body}
           url={openMedia.url}
           kind={openMedia.kind}
+          items={openMedia.items}
           onClose={() => setOpenMediaId(null)}
         />
       ) : null}
