@@ -1,7 +1,8 @@
 'use client'
 
-import { ModalPortal } from '@/components/ModalPortal'
+import { CORPORATE_COLOR_LOCK_MESSAGE, useCorporateColorLock } from '@/components/color/corporateColorLock'
 import styles from '@/components/color/CustomColorPicker.module.css'
+import { ModalPortal } from '@/components/ModalPortal'
 import {
   formatHsl,
   formatHsv,
@@ -65,6 +66,7 @@ export function CustomColorPicker({
   triggerClassName,
 }: CustomColorPickerProps) {
   const reactId = useId()
+  const colorLocked = useCorporateColorLock()
   const panelId = `color-panel-${reactId}`
   const controlled = value !== undefined
   const [uncontrolled, setUncontrolled] = useState(() => resolvedHex(defaultValue, '#000000'))
@@ -272,12 +274,16 @@ export function CustomColorPicker({
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
+        // Corporate team member cards take every color from the owner card.
+        disabled={colorLocked}
+        title={colorLocked ? CORPORATE_COLOR_LOCK_MESSAGE : undefined}
         onClick={() => {
+          if (colorLocked) return
           setDetails(false)
           setOpen((current) => !current)
         }}
       />
-      {open ? (
+      {open && !colorLocked ? (
         <ModalPortal>
           <div
             ref={panelRef}
