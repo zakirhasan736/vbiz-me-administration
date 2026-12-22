@@ -386,6 +386,21 @@ who never allowed, get email and text). The floating banner needs the phone sett
 
 ---
 
+## 2.20 Every contact save alerts the owner, repeat saves included — backend #59
+
+**What was wrong:** a save that matched an existing contact (same phone/browser, email or phone) returned with no
+owner alert unless the contact became a lead, and the contact file download then skipped its alert because that
+contact was just updated. Anyone saving a second time, including owners testing on their own phone, got no push.
+
+**What changed:** repeat saves alert the owner by push, inbox and email ("Ada saved your contact again"). One save
+tap reports twice (form + contact file), so each contact alerts at most once per 2 minutes
+(`meta.ownerSaveAlertAt`). New saves, lead upgrades and anonymous downloads are unchanged.
+
+**Files:** `src/services/publicCard.service.ts`, `src/utils/savedContactPush.ts`, tests
+`src/test/repeatContactSave.test.ts`, `src/test/ownerEventCoverage.test.ts`.
+
+---
+
 ## 3. How it works now
 
 - **Two audiences, never mixed.** Owner alerts (contact saves, returning customers, notes, 1-on-1, wishes,
