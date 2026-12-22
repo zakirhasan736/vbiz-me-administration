@@ -7,6 +7,7 @@ import { BackofficeAppIdentity } from '@/components/BackofficeAppIdentity'
 import { BackofficeInstallNudge } from '@/components/BackofficeInstallNudge'
 import { VbizBrandMark } from '@/components/brand/VbizBrandMark'
 import { DashboardPushPrompt } from '@/components/DashboardPushPrompt'
+import { FloatingAlertSetupGate } from '@/components/FloatingAlertSetupGate'
 import { NotificationCenter } from '@/components/NotificationCenter'
 import { isStaffRole } from '@/constants/userRole'
 import { useDashboardTour } from '@/context/DashboardTourContext'
@@ -288,6 +289,8 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
       <DashboardPushPrompt />
       <BackofficeAppIdentity />
       <BackofficeInstallNudge />
+      {/* Installed Backoffice app: required one-time pop-up alert setup. */}
+      <FloatingAlertSetupGate app="backoffice" appName="Backoffice" />
 
       <main id="main-scroll" className="wrapper relative min-h-0 min-w-0 flex-1 overflow-x-clip py-8">
         <AccountDisabledShell locked={isSuspended}>{children}</AccountDisabledShell>
