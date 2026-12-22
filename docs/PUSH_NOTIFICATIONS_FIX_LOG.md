@@ -354,6 +354,38 @@ removing the lead would email them a cancellation.
 
 ---
 
+## 2.19 Wishes reach the lead's phone by push; alerts pop over the screen — backend #58, admin #84
+
+**What was wrong:**
+
+- Leads got wishes by email and text but never by push. Wish delivery pushes to the phone linked to the saved
+  contact, but the card never linked one: it sent neither the phone's push address when saving the contact, nor
+  the visitor id when allowing notifications.
+- Alerts reached the lock screen and notification bar but did not slide over the app in use. This is a per-app
+  phone setting that websites can't change. Xiaomi, Redmi and POCO (MIUI/HyperOS) keep "Floating notifications"
+  off per app by default.
+
+**What changed:**
+
+- Saving the contact sends this phone's push address; allowing notifications sends the visitor id; every card
+  visit's status check sends it too. Either order links the phone, and visitors who did both before this fix are
+  linked on their next visit. From then on, wishes arrive on the lead's lock screen and notification bar as well.
+- The "pop up over the screen" steps show Xiaomi/Redmi/POCO first on those phones (Settings → Notifications &
+  status bar → App notifications → app → Floating notifications + Lock screen notifications), and the matching
+  switch names for other brands. Owners see them in Settings → Notifications; card visitors on Android see them
+  after allowing notifications.
+
+**Files:** backend `src/services/push.service.ts`, `src/controller/public.controller.ts`, test
+`src/test/wishLeadPushLink.test.ts`; admin `src/profile-app/lib/saveGuestUser.ts`,
+`src/profile-app/lib/pushNotifications.ts`, `src/components/PopOnScreenTip.tsx`,
+`src/profile-app/components/NotificationFollowModal.tsx`, `src/lib/push/iosPushGuidance.ts`, tests
+`saveGuestUser.test.ts`, `PopOnScreenTip.test.tsx`.
+
+**Limits:** push only reaches leads who allowed notifications on the card on that phone (leads added by hand, or
+who never allowed, get email and text). The floating banner needs the phone setting turned on once.
+
+---
+
 ## 3. How it works now
 
 - **Two audiences, never mixed.** Owner alerts (contact saves, returning customers, notes, 1-on-1, wishes,
