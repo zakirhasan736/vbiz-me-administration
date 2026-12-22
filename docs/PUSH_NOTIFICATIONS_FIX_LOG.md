@@ -267,6 +267,73 @@ announcements and card notices. Upload, URL paste and GIFs work as before.
 
 ---
 
+## 2.16 Wishes reach only the chosen leads; recordings play with sound — backend #56, admin #81
+
+**What was wrong:**
+
+- A wish sent to one person reached every lead of the card. The single-wish picker listed cards (the owner's
+  name), and the server treated "single wish + card, no lead" as "every lead of that card". For a super admin,
+  "Global" meant every lead on the platform.
+- Recordings had no sound or didn't play on many phones. Chrome records WebM (VP8/Opus), or VP9/Opus inside MP4,
+  which iPhones play silently or not at all. The announcement preview also started muted.
+
+**How sending works now** (every send type stays inside one card's own CRM):
+
+| Send to        | Who receives it                                    | Required                             |
+| -------------- | -------------------------------------------------- | ------------------------------------ |
+| One lead       | Exactly the one lead picked                        | Card + one lead                      |
+| Selected leads | Exactly the leads ticked, all from that card       | Card + at least one lead             |
+| All leads      | Every lead (with email or phone) of that card only | Card + ticking "send to all N leads" |
+
+The picker lists only that card's leads, never card owners or teams. It is searchable, loads 50 at a time with no
+cap, and shows who will get the wish and how (email/text) before sending. Every account type gets all three.
+
+**Sound:** the backend converts every uploaded or recorded video/audio that isn't phone-safe to MP4 with H.264 video
+and AAC sound (audio-only: `.m4a`) using `ffmpeg-static`. Files that already play everywhere (H.264/AAC, MP3) are
+kept. Over 150 MB, or if conversion fails, the original is kept, so uploads never fail. The recorder no longer asks
+Chrome for plain `video/mp4`. The preview plays with sound. This covers wishes and announcements (global,
+corporate, card notices), and every channel (wish page from text, email and push; announcement banner → "Click to
+view" popup).
+
+**Tested:** a real Chrome recording (test mic/camera) with the new recorder settings came out of the server
+conversion as H.264 + AAC with sound at full length.
+
+**Files:** backend `src/services/crmEvent.service.ts`, `src/zodValidation/crmEvent.zod.ts`,
+`src/utils/playableMedia.ts`, `src/router/media.route.ts`, `package.json`, `yarn.lock`, tests
+`playableMedia.test.ts`, `wishRecipients.test.ts`, `crmWishOutreachDelivery.test.ts`; admin
+`src/components/crm/CreateCrmEventModal.tsx`, `src/components/crm/WishLeadPicker.tsx`,
+`src/lib/buildCreateCrmEventPayload.ts`, `src/lib/meetingScope.ts`, `src/views/CrmWorkspace.tsx`,
+`src/lib/media/mediaRecorderMime.ts`, `src/lib/media/uploadMediaWithProgress.ts`,
+`src/components/media/MediaFileUploader.tsx`, test `CreateCrmEventModal.test.tsx`.
+
+**Note:** recordings uploaded before this deploy stay in their old format. Re-record or re-upload them to fix
+their sound.
+
+---
+
+## 2.17 Global announcements: single, selected cards or all, with several files — admin #83
+
+**Request:** send global announcements to one card owner, a group of card owners, or everyone, and attach
+recorded video and audio (with sound) and GIFs in the same announcement.
+
+**What changed:**
+
+- Send to: All users / Single card / Selected cards. Selected cards creates one card-specific announcement per
+  owner, so each card shows the banner and each owner gets their own push and email, the same as a single-card
+  send.
+- Up to 6 files per announcement in any mix: uploaded GIF, video or audio, and recorded video or audio. Each can be
+  played back with sound before sending. Recordings are converted to H.264/AAC MP4 on the server (2.16).
+- Banner → Click to view shows every file in the popup. Only the first starts by itself.
+- Stored in `meta.mediaList`. `mediaUrl`/`mediaKind` keep the first file for older readers (corporate and card
+  notices still use one file each).
+
+**Files:** `src/components/admin/AdminAnnouncements.tsx`, `src/components/media/AnnouncementMediaListEditor.tsx`,
+`src/lib/announcementMedia.ts`, `src/components/AnnouncementMediaOverlay.tsx`, `src/components/AnnouncementBanner.tsx`,
+`src/components/PublicAnnouncementBanner.tsx`, tests `src/lib/announcementMedia.test.ts`,
+`src/components/AnnouncementMediaOverlay.test.tsx`.
+
+---
+
 ## 3. How it works now
 
 - **Two audiences, never mixed.** Owner alerts (contact saves, returning customers, notes, 1-on-1, wishes,
