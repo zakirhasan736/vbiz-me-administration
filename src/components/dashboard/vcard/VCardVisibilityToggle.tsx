@@ -10,6 +10,12 @@ type VCardVisibilityToggleProps = {
   onChange: (next: boolean) => void
   onLockedAttempt?: () => void
   compact?: boolean
+  /** Small label above / beside the switch. */
+  label?: string
+  /** Screen-reader name of the switch. */
+  ariaLabel?: string
+  /** Optional words for the off / on state, shown next to the label (e.g. Private / Public). */
+  stateLabels?: [string, string]
 }
 
 export function VCardVisibilityToggle({
@@ -21,6 +27,9 @@ export function VCardVisibilityToggle({
   onChange,
   onLockedAttempt,
   compact,
+  label = 'Visibility',
+  ariaLabel = 'Card visibility',
+  stateLabels,
 }: VCardVisibilityToggleProps) {
   const isInteractionDisabled = Boolean(disabled) && !locked
 
@@ -46,7 +55,13 @@ export function VCardVisibilityToggle({
             : 'pointer-events-none text-[10px] font-semibold tracking-widest text-slate-500 uppercase dark:text-slate-400'
         }
       >
-        Visibility
+        {label}
+        {stateLabels ? (
+          <span className={checked ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}>
+            {' · '}
+            {checked ? stateLabels[1] : stateLabels[0]}
+          </span>
+        ) : null}
       </span>
       <label
         htmlFor={id}
@@ -58,7 +73,7 @@ export function VCardVisibilityToggle({
             type="checkbox"
             role="switch"
             aria-checked={checked}
-            aria-label="Card visibility"
+            aria-label={ariaLabel}
             checked={checked}
             disabled={isInteractionDisabled || locked}
             onChange={(e) => {

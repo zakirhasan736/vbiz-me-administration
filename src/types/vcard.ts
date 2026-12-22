@@ -334,6 +334,11 @@ export type VCardSkillGroup = {
 export type VCardData = {
   slug: string
   isPublic: boolean
+  /**
+   * Public listing (community / public card lists, landing slider, sitemap). New cards start
+   * Private; a Private card still opens by its link but is hidden from lists and search engines.
+   */
+  isListed?: boolean
   /** Incomplete / unpublished cards appear under Draft tabs. */
   isDraft: boolean
   personal: VCardPersonal

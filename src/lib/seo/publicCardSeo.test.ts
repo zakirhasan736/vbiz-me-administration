@@ -143,6 +143,29 @@ describe('public card SEO', () => {
     expect(metadata.robots).toMatchObject({ index: false, follow: false })
   })
 
+  it('marks a Private (unlisted) card noindex; it still has full metadata for people', () => {
+    const metadata = buildPublicCardSeoMetadata({
+      slug: 'maya',
+      origin: 'https://app.vbiz.me',
+      cardPath: '/vCard/maya',
+      myCard: card({ is_listed: false }),
+    })
+    expect(metadata.robots).toMatchObject({ index: false, follow: false })
+    expect(metadata.title).toBeTruthy()
+  })
+
+  it('keeps a Public card (or one from a server without the switch) indexable', () => {
+    for (const is_listed of [true, undefined]) {
+      const metadata = buildPublicCardSeoMetadata({
+        slug: 'maya',
+        origin: 'https://app.vbiz.me',
+        cardPath: '/vCard/maya',
+        myCard: card({ is_listed }),
+      })
+      expect(metadata.robots).toMatchObject({ index: true, follow: true })
+    }
+  })
+
   it('patches JSON-LD when SEO meta title, description, or keywords change', () => {
     const patched = applySeoFieldsToJsonLd(
       {

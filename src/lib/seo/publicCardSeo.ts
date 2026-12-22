@@ -331,6 +331,14 @@ export function isPublicCardIndexable(profile: MyCardProfile): boolean {
   return true
 }
 
+/**
+ * Public listing switch. A Private card still opens for people with the link, but asks search
+ * engines not to index it. Cards from servers without the switch (no is_listed) count as Public.
+ */
+export function isPublicCardListed(profile: MyCardProfile): boolean {
+  return profile.is_listed !== false
+}
+
 /** A card whose public name is the business name, rather than a person at that business. */
 export function publicCardEntityType(profile: MyCardProfile): 'Person' | 'LocalBusiness' {
   const name = profile.name?.trim().toLowerCase() || ''
@@ -667,7 +675,7 @@ export function buildPublicCardSeoMetadata(input: PublicCardSeoInput): Metadata 
   const canonical = buildPublicCardCanonicalUrl(origin, cardPath)
   const image = resolvePublicCardImageUrl(myCard, origin, slug)
   const keywords = seo.metaKeywords.filter(Boolean)
-  const indexable = isPublicCardIndexable(myCard.profile)
+  const indexable = isPublicCardIndexable(myCard.profile) && isPublicCardListed(myCard.profile)
 
   return {
     metadataBase: new URL(origin),

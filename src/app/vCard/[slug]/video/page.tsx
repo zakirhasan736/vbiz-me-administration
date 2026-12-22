@@ -35,7 +35,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: page.title,
     description: page.description,
     alternates: { canonical: page.watchUrl },
-    robots: { index: true, follow: true },
+    robots: { index: page.listed, follow: page.listed },
     openGraph: {
       type: 'video.other',
       url: page.watchUrl,

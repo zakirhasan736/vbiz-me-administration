@@ -1,7 +1,12 @@
 import { fetchPublicCardBootstrap } from '@/lib/api/myCard/fetchPublicCardBootstrap'
 import { mapMyCardToVCardData } from '@/lib/api/myCard/mapMyCard'
 import { buildProfilePath } from '@/lib/profileRoutes'
-import { buildPublicCardCanonicalUrl, isPublicCardIndexable, resolvePublicCardImageUrl } from '@/lib/seo/publicCardSeo'
+import {
+  buildPublicCardCanonicalUrl,
+  isPublicCardIndexable,
+  isPublicCardListed,
+  resolvePublicCardImageUrl,
+} from '@/lib/seo/publicCardSeo'
 import { assemblePublicCardSource } from '@/lib/seo/publicCardSource'
 import {
   buildPublicCardVideoPath,
@@ -14,6 +19,8 @@ import { getHomeMediaUrls, resolveDisplaySettings } from '@/lib/vcardDisplaySett
 
 export type PublicCardVideoPage = {
   slug: string
+  /** Public listing switch: a Private card's video page opens but is not indexed. */
+  listed: boolean
   name: string
   title: string
   description: string
@@ -73,6 +80,7 @@ export async function loadPublicCardVideoPage(
     status: 'ok',
     page: {
       slug,
+      listed: isPublicCardListed(myCard.profile),
       name: source.name,
       title,
       description,
