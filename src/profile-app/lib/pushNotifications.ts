@@ -1,8 +1,10 @@
+import { buildProfilePath } from '@/lib/profileRoutes'
 import {
   canShowBrowserNotificationPrompt,
   hasNotificationApi,
   IOS_CHROME_ALLOW_THEN_HOME_MESSAGE,
   IOS_PUSH_HOME_SCREEN_MESSAGE,
+  isDesktopSafari,
   isIosChrome,
   isIosDevice,
   readNotificationPermission,
@@ -74,19 +76,33 @@ function pushApiUrl(path: string) {
 /** Cache the service worker reads (kept across SW updates — see MANAGED_CACHES in sw.js). */
 export const PUSH_WORKER_META_CACHE = 'vbiz-owner-push-meta'
 
+const PUSH_META_KEY = '/__vbiz_push_meta'
+
+/** Each registration keeps its own record (same rule in sw.js: pushMetaKey). */
+function pushMetaKey(scope?: string): string {
+  if (!scope) return PUSH_META_KEY
+  try {
+    const path = new URL(scope, window.location.origin).pathname
+    return path === '/' ? PUSH_META_KEY : `${PUSH_META_KEY}${path}`
+  } catch {
+    return PUSH_META_KEY
+  }
+}
+
 /**
  * Give the service worker what it needs to heal this device on its own when the browser
  * renews the push endpoint (`pushsubscriptionchange`): the VAPID key to resubscribe, the
  * public rotate URL, and the endpoint the server currently has. No back office needed.
  */
 /** Stop the service worker from recreating a push subscription after Unfollow. */
-export async function pausePushForWorker(): Promise<void> {
+export async function pausePushForWorker(scope?: string): Promise<void> {
   if (typeof caches === 'undefined') return
   try {
     const cache = await caches.open(PUSH_WORKER_META_CACHE)
     const json = (value: unknown) =>
       new Response(JSON.stringify(value), { headers: { 'Content-Type': 'application/json' } })
-    await cache.put('/__vbiz_push_meta', json({ paused: true }))
+    await cache.put(pushMetaKey(scope), json({ paused: true }))
+    if (pushMetaKey(scope) !== PUSH_META_KEY) return
     await cache.delete('/__vbiz_owner_vapid')
     await cache.delete('/__vbiz_owner_reregister')
   } catch {
@@ -94,16 +110,21 @@ export async function pausePushForWorker(): Promise<void> {
   }
 }
 
-export async function rememberPushForWorker(subscription: PushSubscription, publicKey: string): Promise<void> {
+export async function rememberPushForWorker(
+  subscription: PushSubscription,
+  publicKey: string,
+  scope?: string
+): Promise<void> {
   if (typeof caches === 'undefined') return
   try {
     const cache = await caches.open(PUSH_WORKER_META_CACHE)
     const json = (value: unknown) =>
       new Response(JSON.stringify(value), { headers: { 'Content-Type': 'application/json' } })
     await cache.put(
-      '/__vbiz_push_meta',
+      pushMetaKey(scope),
       json({ publicKey, rotateUrl: pushApiUrl('/rotate'), endpoint: subscription.endpoint })
     )
+    if (pushMetaKey(scope) !== PUSH_META_KEY) return
     // Legacy key read by older workers.
     await cache.put('/__vbiz_owner_vapid', json({ publicKey }))
   } catch {
@@ -492,46 +513,122 @@ export async function registerServiceWorker() {
   }
 }
 
-export async function getReadyRegistration() {
-  if (!isPushSupported()) return null
-  const registration = await registerServiceWorker()
-  if (!registration) return null
-
-  const ready = await withTimeout<ServiceWorkerRegistration | null>(navigator.serviceWorker.ready, 8000, null)
-  if (!ready) return registration.active ? registration : null
-
-  // Ensure an active worker controls the page before PushManager.subscribe.
-  if (!ready.active) {
-    if (ready.waiting) {
-      ready.waiting.postMessage({ type: 'SKIP_WAITING' })
-    }
-    await new Promise<void>((resolve) => {
-      const onControllerChange = () => {
-        navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange)
-        resolve()
-      }
-      navigator.serviceWorker.addEventListener('controllerchange', onControllerChange)
-      window.setTimeout(() => {
-        navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange)
-        resolve()
-      }, 3000)
-    })
+async function waitUntilActive(
+  registration: ServiceWorkerRegistration,
+  maxMs = 8000
+): Promise<ServiceWorkerRegistration | null> {
+  registration.waiting?.postMessage({ type: 'SKIP_WAITING' })
+  const started = Date.now()
+  while (!registration.active) {
+    if (Date.now() - started >= maxMs) return null
+    await new Promise((resolve) => window.setTimeout(resolve, 100))
   }
-
-  const again = await withTimeout<ServiceWorkerRegistration | null>(navigator.serviceWorker.ready, 4000, ready)
-  if (!again?.active) return null
-
-  return again
+  return registration
 }
 
-export async function getExistingSubscription() {
+/**
+ * The Back Office push registration (scope `/`). Not `navigator.serviceWorker.ready`: on a card
+ * page that resolves to the card's own registration (see getCardRegistration).
+ */
+export async function getReadyRegistration() {
+  const registration = await registerServiceWorker()
+  return registration ? waitUntilActive(registration) : null
+}
+
+/** Slug of the public card this page shows, or '' anywhere else. */
+export function currentCardSlug(): string {
+  if (typeof window === 'undefined') return ''
+  const match = window.location.pathname.match(/^\/(?:vcard|v)\/([^/]+)/i)
+  if (!match) return ''
+  try {
+    return decodeURIComponent(match[1])
+  } catch {
+    return match[1]
+  }
+}
+
+/**
+ * Customer alerts for a card use their own registration (scope `/vCard/{slug}`), so they have their
+ * own push address, apart from the Back Office one. Following or unfollowing a card then never
+ * touches owner alerts, and Android can show them under the installed card app instead of Chrome or
+ * the Back Office. iPhone and Safari already keep each Home Screen app apart, so they use the single
+ * registration.
+ */
+export function cardHasOwnRegistration(): boolean {
+  return !isIosDevice() && !isDesktopSafari()
+}
+
+async function findCardRegistration(cardSlug: string): Promise<ServiceWorkerRegistration | null> {
+  if (!cardSlug.trim() || !isPushSupported() || !cardHasOwnRegistration()) return null
+  try {
+    const scope = new URL(buildProfilePath(cardSlug), window.location.origin).href
+    const registrations = await navigator.serviceWorker.getRegistrations()
+    return registrations.find((registration) => registration.scope === scope) ?? null
+  } catch {
+    return null
+  }
+}
+
+/** Registration to follow a card with. Falls back to the shared one if the browser refuses. */
+async function getCardRegistration(cardSlug: string): Promise<ServiceWorkerRegistration | null> {
+  if (cardSlug.trim() && isPushSupported() && cardHasOwnRegistration()) {
+    try {
+      const registration = await navigator.serviceWorker.register(SERVICE_WORKER_PATH, {
+        scope: buildProfilePath(cardSlug),
+        updateViaCache: 'none',
+      })
+      const active = await waitUntilActive(registration)
+      if (active) return active
+    } catch {
+      /* use the shared registration */
+    }
+  }
+  return getReadyRegistration()
+}
+
+/** The registration this card's alerts arrive on (own one first, then the shared one). */
+export async function findAlertRegistration(cardSlug = ''): Promise<ServiceWorkerRegistration | null> {
+  const own = await findCardRegistration(cardSlug)
+  if (own?.active && (await own.pushManager.getSubscription())) return own
+  return getReadyRegistration()
+}
+
+const OWNER_CARD_SLUGS_KEY = 'vbiz_owner_card_slugs'
+
+/** Saved when the Back Office registers this browser, so a card page knows it is the owner's own. */
+export function rememberOwnerCardSlugs(slugs: string[]) {
+  if (typeof window === 'undefined') return
+  try {
+    localStorage.setItem(OWNER_CARD_SLUGS_KEY, JSON.stringify(slugs.map((slug) => slug.trim().toLowerCase())))
+  } catch {
+    /* ignore */
+  }
+}
+
+export function isOwnCardOnThisDevice(cardSlug: string): boolean {
+  if (typeof window === 'undefined' || !isOwnerPushDevice()) return false
+  try {
+    const slugs = JSON.parse(localStorage.getItem(OWNER_CARD_SLUGS_KEY) || '[]') as unknown
+    return Array.isArray(slugs) && slugs.includes(cardSlug.trim().toLowerCase())
+  } catch {
+    return false
+  }
+}
+
+/** This browser's push subscription for a card. The owner's Back Office one is not a card follow. */
+export async function getExistingSubscription(cardSlug = currentCardSlug()) {
+  const own = await (await findCardRegistration(cardSlug))?.pushManager.getSubscription()
+  if (own) return own
+  if (cardSlug && isOwnCardOnThisDevice(cardSlug)) return null
   const registration = await getReadyRegistration()
   if (!registration) return null
   return registration.pushManager.getSubscription()
 }
 
-export async function resolvePushSubscriptionPayload(): Promise<PushSubscriptionPayload | null> {
-  const existing = await getExistingSubscription()
+export async function resolvePushSubscriptionPayload(
+  cardSlug = currentCardSlug()
+): Promise<PushSubscriptionPayload | null> {
+  const existing = await getExistingSubscription(cardSlug)
   if (existing) {
     return subscriptionToPayload(existing)
   }
@@ -596,7 +693,7 @@ export async function fetchPushStatus(
 ): Promise<PushStatusResponse> {
   let resolvedEndpoint = options?.endpoint ?? null
   if (!resolvedEndpoint && getNotificationPermission() === 'granted') {
-    resolvedEndpoint = (await resolvePushSubscriptionPayload())?.endpoint ?? null
+    resolvedEndpoint = (await resolvePushSubscriptionPayload(cardSlug))?.endpoint ?? null
   }
 
   if (!resolvedEndpoint) {
@@ -700,7 +797,7 @@ export async function subscribeToCard(options: {
     const vapidPublicKey = await resolveVapidPublicKey()
     const vapidKeyBytes = assertValidVapidPublicKey(vapidPublicKey)
 
-    const registration = await getReadyRegistration()
+    const registration = await getCardRegistration(options.cardSlug)
     if (!registration?.active) {
       if (iosTabNeedsHomeScreen) {
         throw new Error(isIosChrome() ? IOS_CHROME_ALLOW_THEN_HOME_MESSAGE : IOS_PUSH_HOME_SCREEN_MESSAGE)
@@ -725,7 +822,7 @@ export async function subscribeToCard(options: {
     }
     // Owner rows and other card follows on the replaced endpoint move to the new one.
     await rotateServerEndpoint(replacedEndpoint, subscription)
-    await rememberPushForWorker(subscription, vapidPublicKey)
+    await rememberPushForWorker(subscription, vapidPublicKey, registration.scope)
 
     const payload = writeStoredSubscription(subscription)
     const backendPreferences = coerceToBackendPreferences(options.preferences)
@@ -780,6 +877,8 @@ export async function subscribeToCard(options: {
       }
     }
 
+    await dropSharedFollow(options.cardSlug, subscription.endpoint)
+
     const uiPreferences = fromBackendPreferences(savedBackendPreferences)
 
     clearNotificationDeclinedForCard(options.cardSlug)
@@ -801,13 +900,29 @@ export async function subscribeToCard(options: {
   }
 }
 
+/** Stop the shared push address following this card, so a card that has its own never alerts twice. */
+async function dropSharedFollow(cardSlug: string, endpoint: string) {
+  if (isOwnCardOnThisDevice(cardSlug)) return
+  try {
+    const shared = await (await getReadyRegistration())?.pushManager.getSubscription()
+    if (!shared || shared.endpoint === endpoint) return
+    await fetch(pushApiUrl('/unsubscribe'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ profile_slug: cardSlug, endpoint: shared.endpoint }),
+    })
+  } catch {
+    /* best effort */
+  }
+}
+
 export async function updateCardBackendPreferences(
   cardSlug: string,
   preferences: BackendNotificationPreferences,
   options?: { allowResubscribe?: boolean }
 ): Promise<UpdatePreferencesResult> {
   const allowResubscribe = options?.allowResubscribe !== false
-  const stored = await resolvePushSubscriptionPayload()
+  const stored = await resolvePushSubscriptionPayload(cardSlug)
 
   // Permission can be Allow while this browser still has no PushSubscription.
   // Create it and save these preferences instead of telling the user to enable again.
@@ -887,7 +1002,7 @@ export async function updateCardPreferences(
 }
 
 export async function unsubscribeFromCard(cardSlug: string) {
-  const stored = (await resolvePushSubscriptionPayload()) ?? readStoredSubscription()
+  const stored = (await resolvePushSubscriptionPayload(cardSlug)) ?? readStoredSubscription()
   if (!stored?.endpoint) {
     throw new Error('No browser push subscription found. Enable notifications first.')
   }
@@ -916,8 +1031,18 @@ export async function unsubscribeFromCard(cardSlug: string) {
   invalidateCardPushStatus(cardSlug)
   markNotificationDeclinedForCard(cardSlug)
 
-  // This browser still follows another card, so the shared push subscription stays.
-  if (hasOtherActiveFollows(cardSlug)) {
+  // A card with its own push address: turn off that one only.
+  const cardRegistration = await findCardRegistration(cardSlug)
+  const cardSubscription = await cardRegistration?.pushManager.getSubscription()
+  if (cardRegistration && cardSubscription) {
+    await pausePushForWorker(cardRegistration.scope)
+    await cardSubscription.unsubscribe()
+    return
+  }
+
+  // Shared push address: it stays while this browser follows another card, or receives the owner's
+  // Back Office alerts. Unfollowing a card must never switch those off.
+  if (hasOtherActiveFollows(cardSlug) || isOwnerPushDevice()) {
     return
   }
 
@@ -932,7 +1057,7 @@ export async function unsubscribeFromCard(cardSlug: string) {
 }
 
 export async function sendTestNotification(cardSlug: string, title?: string, body?: string) {
-  const stored = await resolvePushSubscriptionPayload()
+  const stored = await resolvePushSubscriptionPayload(cardSlug)
   if (!stored?.endpoint) {
     throw new Error('No browser push subscription found. Enable notifications first.')
   }

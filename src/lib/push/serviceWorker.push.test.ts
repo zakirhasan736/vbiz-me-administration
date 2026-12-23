@@ -8,10 +8,11 @@ const SW_SOURCE = readFileSync(path.join(process.cwd(), 'public/sw.js'), 'utf8')
 type Listener = (event: Record<string, unknown>) => void
 
 /** Run public/sw.js in a sandbox with a fake ServiceWorkerGlobalScope. */
-function loadWorker(options: { cacheOpenThrows?: boolean; meta?: Record<string, unknown> } = {}) {
+function loadWorker(options: { cacheOpenThrows?: boolean; meta?: Record<string, unknown>; windows?: string[] } = {}) {
   const listeners: Record<string, Listener> = {}
   const shown: { title: string; options: Record<string, unknown> }[] = []
   const deletedCaches: string[] = []
+  const opened: string[] = []
   const store = new Map<string, Map<string, string>>()
   if (options.meta) {
     store.set('vbiz-owner-push-meta', new Map([['/__vbiz_push_meta', JSON.stringify(options.meta)]]))
@@ -58,7 +59,15 @@ function loadWorker(options: { cacheOpenThrows?: boolean; meta?: Record<string, 
       },
       pushManager: { getSubscription: async () => newSubscription, subscribe: async () => newSubscription },
     },
-    clients: { matchAll: async () => [], claim: async () => undefined, openWindow: async () => null },
+    clients: {
+      matchAll: async () =>
+        (options.windows ?? []).map((url) => ({
+          url,
+          focus: async () => ({ navigate: async (target: string) => opened.push(`reuse ${url} -> ${target}`) }),
+        })),
+      claim: async () => undefined,
+      openWindow: async (url: string) => opened.push(`new ${url}`),
+    },
     skipWaiting: async () => undefined,
   }
 
@@ -85,7 +94,7 @@ function loadWorker(options: { cacheOpenThrows?: boolean; meta?: Record<string, 
   const push = (payload: Record<string, unknown>) =>
     dispatch('push', { data: { json: () => payload, text: () => JSON.stringify(payload) } })
 
-  return { dispatch, push, shown, fetchMock, deletedCaches }
+  return { dispatch, push, shown, fetchMock, deletedCaches, opened }
 }
 
 describe('service worker push delivery', () => {
@@ -188,5 +197,28 @@ describe('service worker alert prominence', () => {
     expect(options.silent).toBe(false)
     expect(options.renotify).toBe(true)
     expect(options.vibrate).toEqual([200, 100, 200, 100, 300])
+  })
+})
+
+describe('service worker notification taps', () => {
+  const tap = (sw: ReturnType<typeof loadWorker>, url: string) =>
+    sw.dispatch('notificationclick', { action: '', notification: { close: () => undefined, data: { url } } })
+
+  it('opens an owner alert in the Back Office, not in an open customer card', async () => {
+    const sw = loadWorker({ windows: ['https://vbizme.com/vCard/mike'] })
+    await tap(sw, '/crm?tab=leads')
+    expect(sw.opened).toEqual(['new https://vbizme.com/crm?tab=leads'])
+  })
+
+  it('reuses an open Back Office window and leaves the card window alone', async () => {
+    const sw = loadWorker({ windows: ['https://vbizme.com/vCard/mike', 'https://vbizme.com/dashboard'] })
+    await tap(sw, '/crm')
+    expect(sw.opened).toEqual(['reuse https://vbizme.com/dashboard -> https://vbizme.com/crm'])
+  })
+
+  it('never opens a card alert over the Back Office', async () => {
+    const sw = loadWorker({ windows: ['https://vbizme.com/crm'] })
+    await tap(sw, '/vCard/mike')
+    expect(sw.opened).toEqual(['new https://vbizme.com/vCard/mike'])
   })
 })

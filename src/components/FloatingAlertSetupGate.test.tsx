@@ -11,6 +11,11 @@ vi.mock('@/lib/push/iosPushGuidance', () => ({
   readNotificationPermission: () => env.permission,
 }))
 
+const worker = vi.hoisted(() => ({ postMessage: vi.fn() }))
+vi.mock('@/profile-app/lib/pushNotifications', () => ({
+  findAlertRegistration: async () => ({ active: worker }),
+}))
+
 import { FloatingAlertSetupGate, floatingSetupStorageKey } from '@/components/FloatingAlertSetupGate'
 
 const mounted: Array<() => void> = []
@@ -24,6 +29,8 @@ function render() {
     host.remove()
   })
 }
+const button = (label: RegExp) =>
+  Array.from(document.querySelectorAll('button')).find((b) => label.test(b.textContent || ''))
 const gate = () => document.querySelector('[data-testid="floating-alert-setup"]')
 
 beforeEach(() => {
@@ -39,18 +46,21 @@ describe('FloatingAlertSetupGate', () => {
     expect(gate()?.textContent).toContain('Backoffice')
   })
 
-  it('comes back on the next open until confirmed, then never again', () => {
+  it('comes back on the next open until a test alert is confirmed, then never again', async () => {
     render()
-    const later = Array.from(document.querySelectorAll('button')).find((b) => /Remind me/.test(b.textContent || ''))!
-    act(() => later.click())
+    act(() => button(/Not now/)!.click())
     expect(gate()).toBeNull()
     mounted.splice(0).forEach((unmount) => unmount())
     render()
     expect(gate()).not.toBeNull()
-    const done = Array.from(document.querySelectorAll('button')).find((b) =>
-      /I turned it on/.test(b.textContent || '')
-    )!
-    act(() => done.click())
+    // No way to confirm before a test alert was sent.
+    expect(button(/Yes, it slid/)).toBeUndefined()
+    await act(async () => button(/Send test alert/)!.click())
+    expect(worker.postMessage).toHaveBeenCalledWith(expect.objectContaining({ type: 'VBIZ_POPUP_TEST' }))
+    act(() => button(/No, it didn/)!.click())
+    expect(gate()).not.toBeNull()
+    await act(async () => button(/Send test alert/)!.click())
+    act(() => button(/Yes, it slid/)!.click())
     expect(window.localStorage.getItem(floatingSetupStorageKey('backoffice'))).toBe('1')
     mounted.splice(0).forEach((unmount) => unmount())
     render()
