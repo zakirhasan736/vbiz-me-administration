@@ -18,6 +18,7 @@ import {
   fetchPushStatus,
   getExistingSubscription,
   getNotificationPermission,
+  isOwnCardOnThisDevice,
   isPushSupported,
   readFollowState,
   writeFollowState,
@@ -40,7 +41,7 @@ export async function isSubscribedToCard(cardSlug: string, options?: { forceRefr
     return false
   }
 
-  const subscription = await getExistingSubscription()
+  const subscription = await getExistingSubscription(cardSlug)
   if (!subscription?.endpoint) {
     if (readFollowState(cardSlug)?.following) forgetLocalFollow(cardSlug)
     return false
@@ -98,6 +99,8 @@ export async function resolveNotificationModalTarget(cardSlug: string): Promise<
 export async function shouldAutoShowNotificationPrompt(cardSlug: string): Promise<boolean> {
   if (!cardSlug.trim()) return false
   if (hasDeclinedNotificationPrompt(cardSlug)) return false
+  // Owners get their alerts from the Back Office: don't ask them to follow their own card.
+  if (isOwnCardOnThisDevice(cardSlug)) return false
 
   // iPhone Safari tab: still show so we can guide Add to Home Screen.
   if (!isPushSupported()) {
@@ -118,7 +121,7 @@ export async function shouldAutoShowNotificationPrompt(cardSlug: string): Promis
   const permission = getNotificationPermission()
   if (permission === 'granted') {
     // Wait for the existing push subscription so we don't false-negative while SW boots.
-    const subscription = await getExistingSubscription()
+    const subscription = await getExistingSubscription(cardSlug)
     if (subscription) {
       const subscribed = await isSubscribedToCard(cardSlug, { forceRefresh: true })
       if (subscribed) return false

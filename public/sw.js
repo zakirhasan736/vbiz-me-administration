@@ -370,10 +370,22 @@ function urlBase64ToUint8Array(base64String) {
 
 const PUSH_META_CACHE = 'vbiz-owner-push-meta'
 
+/** The Back Office worker and each card's own worker keep separate records. */
+function pushMetaKey() {
+  try {
+    const path = new URL(self.registration.scope).pathname
+    return path === '/' ? '/__vbiz_push_meta' : `/__vbiz_push_meta${path}`
+  } catch {
+    return '/__vbiz_push_meta'
+  }
+}
+
 async function readPushMeta() {
   try {
     const cache = await caches.open(PUSH_META_CACHE)
-    const res = (await cache.match('/__vbiz_push_meta')) || (await cache.match('/__vbiz_owner_vapid'))
+    const key = pushMetaKey()
+    const res =
+      (await cache.match(key)) || (key === '/__vbiz_push_meta' ? await cache.match('/__vbiz_owner_vapid') : undefined)
     if (!res) return {}
     const json = await res.json()
     return json && typeof json === 'object' ? json : {}
@@ -386,7 +398,7 @@ async function writePushMeta(meta) {
   try {
     const cache = await caches.open(PUSH_META_CACHE)
     await cache.put(
-      '/__vbiz_push_meta',
+      pushMetaKey(),
       new Response(JSON.stringify(meta), { headers: { 'Content-Type': 'application/json' } })
     )
   } catch {
@@ -499,6 +511,22 @@ async function bustPublicCardDataCache(slug) {
 self.addEventListener('message', (event) => {
   if (event.data?.type === 'SKIP_WAITING') {
     self.skipWaiting()
+    return
+  }
+  if (event.data?.type === 'VBIZ_POPUP_TEST') {
+    // Sent from the worker so it still arrives after the person leaves the app to watch for it.
+    event.waitUntil(
+      new Promise((resolve) => setTimeout(resolve, 6000)).then(() =>
+        self.registration.showNotification('Test alert from vBiz Me', {
+          body: 'Did this slide over your screen? Open the app again to answer.',
+          tag: `vbiz-popup-test-${Date.now()}`,
+          icon: event.data.icon || '/icon-vbizme-192.png',
+          silent: false,
+          vibrate: [200, 100, 200],
+          data: { url: event.data.url || '/' },
+        })
+      )
+    )
     return
   }
   if (event.data?.type === 'CACHE_PUBLIC_CARD' && Array.isArray(event.data.urls)) {
@@ -728,6 +756,14 @@ self.addEventListener('push', (event) => {
   )
 })
 
+/** 'card:{slug}' for a public card page, otherwise 'backoffice'. */
+function appOfPath(pathname) {
+  const parts = String(pathname || '')
+    .split('/')
+    .filter(Boolean)
+  return isPublicCardRoot(parts[0]) && parts[1] ? `card:${parts[1].toLowerCase()}` : 'backoffice'
+}
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
 
@@ -755,7 +791,9 @@ self.addEventListener('notificationclick', (event) => {
         try {
           const clientUrl = new URL(client.url)
           const target = new URL(targetUrl)
-          if (clientUrl.origin === target.origin) {
+          // Reuse a window of the same app only: an owner alert must not take over an open customer
+          // card, and a card alert must not take over the Back Office.
+          if (clientUrl.origin === target.origin && appOfPath(clientUrl.pathname) === appOfPath(target.pathname)) {
             if ('focus' in client) {
               return client.focus().then((focused) => {
                 if (focused && 'navigate' in focused) {

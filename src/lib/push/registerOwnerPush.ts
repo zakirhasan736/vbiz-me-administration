@@ -5,6 +5,7 @@ import {
   isPushSupported,
   OWNER_PUSH_OK_KEY,
   OWNER_PUSH_PENDING_KEY,
+  rememberOwnerCardSlugs,
   rememberPushForWorker,
   resolveVapidPublicKey,
   rotateServerEndpoint,
@@ -14,7 +15,7 @@ import {
 import { baseUrl } from '@/redux/api/api'
 import { store } from '@/redux/store'
 
-type ProfileListRow = { id?: string; userId?: string | null; companyUserId?: string | null }
+type ProfileListRow = { id?: string; slug?: string | null; userId?: string | null; companyUserId?: string | null }
 
 const OWNER_PUSH_VAPID_KEY = 'vbiz_owner_push_vapid'
 
@@ -53,7 +54,10 @@ function profileIdsFromListResponse(json: unknown): string[] {
       : Array.isArray(root.items)
         ? root.items
         : []
-  return directlyOwnedIds(rows, store.getState().user.user?.id)
+  const ids = directlyOwnedIds(rows, store.getState().user.user?.id)
+  // Card pages on this browser then know which cards are the owner's own.
+  rememberOwnerCardSlugs(rows.filter((row) => row.id && row.slug && ids.includes(row.id)).map((row) => row.slug || ''))
+  return ids
 }
 
 /**

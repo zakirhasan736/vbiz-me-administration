@@ -500,6 +500,43 @@ registers again, then Settings → Notifications → Send test alert and lock th
 
 ---
 
+## 2.25 Back Office and customer card alerts fully separate; pop-up check with a test alert
+
+**What was wrong:**
+
+- The Back Office and each public card were already two apps, but on Android and desktop they shared one push address
+  per browser. An owner's phone counted as "following" the owner's own card, and unfollowing a card there could
+  switch off Back Office alerts. Tapping an alert could also open it in the wrong app's window.
+- The pop-up (floating) alert screen could be confirmed without checking that it worked.
+
+**What changed:**
+
+- **Back Office:** all owner alerts (contact saves, return visits, 1-on-1, notes, wishes, schedules). Service worker
+  scope `/`, as before. No owner has to register again.
+- **Customer card:** card updates, announcements, wishes and replies. New follows on Android and desktop get their own
+  registration (`/vCard/{slug}`) and push address. Existing followers keep working on the old address. iPhone and
+  Safari are unchanged, because each Home Screen app there is already isolated.
+- Unfollowing a card never touches Back Office alerts. Owners are not asked to follow their own card. The follow
+  pop-up says it is for customer alerts and links owners to Back Office alert setup.
+- Tapping an alert only reuses a window of the same app.
+- The pop-up alert screen now needs a test alert and "Yes, it slid over the screen" before it stops. "Not now" brings
+  it back the next time the app opens. Everyone is asked once more after this deploy.
+
+**Limit:** a website or Home Screen app cannot turn on Floating notifications / Pop on screen itself, open that
+settings page, or read whether it is on. Only an Android app can ask for pop-up alerts by default, and Xiaomi phones
+can still keep Floating notifications off for it.
+
+**Still true (2.13):** on Android, a phone with the Back Office installed can't also install a customer card from the
+same address. Customers are not affected. Fixing it needs a separate address for cards.
+
+**Files:** `public/sw.js`, `src/profile-app/lib/pushNotifications.ts`, `src/lib/push/notificationRouting.ts`,
+`src/lib/push/registerOwnerPush.ts`, `src/components/FloatingAlertSetupGate.tsx`,
+`src/profile-app/components/NotificationFollowModal.tsx`, and tests.
+
+**Check on a real phone:** Android notification grouping by app, the floating banner, and lock screen alerts.
+
+---
+
 ## 3. How it works now
 
 - **Two audiences, never mixed.** Owner alerts (contact saves, returning customers, notes, 1-on-1, wishes,

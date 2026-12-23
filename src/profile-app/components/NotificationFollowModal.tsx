@@ -23,6 +23,7 @@ import {
 import { DEFAULT_BACKEND_NOTIFICATION_PREFERENCES } from '@/lib/push/preferenceMapping'
 import { notify } from '@/lib/toast/toast'
 import { IosPushHomeScreenSteps } from '@/profile-app/components/IosPushHomeScreenSteps'
+import { isOwnCardOnThisDevice } from '@/profile-app/lib/pushNotifications'
 import { ArrowRight, Bell, Check, ShieldCheck, Sparkles, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useState } from 'react'
@@ -162,6 +163,7 @@ export function NotificationFollowModal({
     onClose()
   }
 
+  const ownCard = isOpen && isOwnCardOnThisDevice(cardSlug)
   const firstName = ownerName.split(' ')[0] || ownerName
 
   return (
@@ -201,7 +203,20 @@ export function NotificationFollowModal({
                       Follow {firstName}
                     </h3>
                     <p className="vbiz-description text-xs leading-snug font-medium">
-                      Push notifications when <span className="notranslate">{ownerName}</span> updates this card.
+                      Customer alerts: updates to <span className="notranslate">{ownerName}</span>&apos;s card.
+                    </p>
+                  </div>
+
+                  <div
+                    data-testid="follow-owner-note"
+                    className="vbiz-modal-row mb-3 rounded-xl border p-2 text-left text-[11px] leading-snug"
+                  >
+                    <p className="font-bold">{ownCard ? 'This is your card' : 'Is this your card?'}</p>
+                    <p className="vbiz-description">
+                      Contact saves, return visits and 1-on-1 requests go to your Back Office app, not here.{' '}
+                      <a href="/settings/notifications" className="font-bold underline">
+                        Open Back Office alerts
+                      </a>
                     </p>
                   </div>
 
