@@ -283,10 +283,12 @@ export async function registerOwnerPushForProfiles(profileIds: string[]): Promis
 }
 
 /** Owned card ids for the signed-in owner (null when the list request fails). */
-async function fetchOwnedProfileIds(token: string): Promise<string[] | null> {
+export async function fetchOwnedProfileIds(token: string): Promise<string[] | null> {
   const apiRoot = baseUrl.replace(/\/$/, '')
   try {
-    const res = await fetch(`${apiRoot}/profiles?limit=100`, {
+    // scope=owned: admins otherwise list every card on the platform (newest first), so their own
+    // card could fall outside the page and this device was never registered for alerts.
+    const res = await fetch(`${apiRoot}/profiles?scope=owned&limit=500`, {
       credentials: 'include',
       headers: { Authorization: `Bearer ${token}` },
     })
