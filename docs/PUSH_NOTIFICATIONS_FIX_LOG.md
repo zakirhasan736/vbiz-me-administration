@@ -537,7 +537,7 @@ same address. Customers are not affected. Fixing it needs a separate address for
 
 ---
 
-## 2.25 sitemap.xml could not be read by Google — admin #94
+## 2.26 sitemap.xml could not be read by Google — admin #94
 
 **What was wrong:** Search Console reported "xmlParseEntityRef: no name" and 0 discovered pages for
 `https://app.vbizme.com/sitemap.xml`. Next.js writes sitemap values into the XML without escaping them. Video entries
