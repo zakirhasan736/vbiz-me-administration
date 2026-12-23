@@ -54,7 +54,7 @@ export function SaveCardPwaModal({
   // That icon is the customer app (follower alerts only), so tell a signed-in owner where to go.
   const { user } = useAuth()
   const { data: myProfiles } = useGetProfilesQuery(
-    { status: 'all', skip: 0, limit: 100 },
+    { scope: 'owned', status: 'all', skip: 0, limit: 500 },
     { skip: !isOpen || !profileId || !user?.uid }
   )
   const viewerOwnsCard = Boolean(

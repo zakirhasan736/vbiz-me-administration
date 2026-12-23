@@ -147,7 +147,7 @@ export function NotificationCenter({ audience, topic, title = 'Your Alerts', cla
   const userId = user?.uid || null
   // Owner back-office scope: own cards (+ corporate-linked cards from list API).
   const { data: profilesResult } = useGetProfilesQuery(
-    { status: 'all', skip: 0, limit: 100 },
+    { scope: 'owned', status: 'all', skip: 0, limit: 500 },
     { skip: audience === 'admin' }
   )
   // Only the DIRECT owner of each card. Corporate parent must not see member-card

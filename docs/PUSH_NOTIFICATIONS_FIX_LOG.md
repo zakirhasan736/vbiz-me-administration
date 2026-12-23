@@ -471,6 +471,35 @@ edited their own colors.
 
 ---
 
+## 2.24 Alerts that stop after a while, and admins who never get them
+
+**What was wrong:**
+
+1. **Alerts worked, then stopped.** Browsers sometimes give a phone a new push address. The service worker reports the
+   new address to `/api/push/rotate`, but the app's proxy did not list `rotate` as an allowed path and answered 404.
+   The server kept sending to the old address until the owner next opened the back office, or the customer the card.
+2. **An admin's own phone was never registered.** Registration asked for the first 100 cards, then kept the ones the
+   signed-in user owns. Admins list every card on the platform, most recently updated first, so with more than 100
+   cards their own could be missing. No card found means no device registered and no owner push. The bell, Settings →
+   Notifications and the card's install pop-up looked cards up the same way.
+
+**What changed:**
+
+- The proxy forwards `rotate`. A test checks every push path the app calls is allowed, so this can't recur unnoticed.
+- All four places ask the API for `scope=owned` (only the user's own cards, admins included), up to 500.
+
+**Files:** `src/app/api/push/[...path]/route.ts`, `src/lib/push/registerOwnerPush.ts`,
+`src/components/NotificationCenter.tsx`, `src/components/NotificationsSettings.tsx`,
+`src/profile-app/components/SaveCardPwaModal.tsx`, tests `src/app/api/push/pushProxyRoutes.test.ts`,
+`src/lib/push/fetchOwnedProfileIds.test.ts`.
+
+**After deploy:** open the back office once on each device (iPhone: from the Backoffice Home Screen icon) so it
+registers again, then Settings → Notifications → Send test alert and lock the phone.
+
+**Not checked here:** delivery on real phones, and the live server's VAPID keys and logs.
+
+---
+
 ## 3. How it works now
 
 - **Two audiences, never mixed.** Owner alerts (contact saves, returning customers, notes, 1-on-1, wishes,

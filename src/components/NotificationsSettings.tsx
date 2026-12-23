@@ -26,7 +26,7 @@ import { useEffect, useMemo, useState } from 'react'
 
 export default function NotificationsSettings() {
   const { user } = useAuth()
-  const { data: profilesResult } = useGetProfilesQuery({ status: 'all', skip: 0, limit: 100 })
+  const { data: profilesResult } = useGetProfilesQuery({ scope: 'owned', status: 'all', skip: 0, limit: 500 })
   const ownedIds = useMemo(
     () => directlyOwnedIds(profilesResult?.items ?? [], user?.uid),
     [profilesResult?.items, user?.uid]

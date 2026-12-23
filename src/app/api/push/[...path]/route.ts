@@ -16,7 +16,10 @@ function isAllowedPushPath(method: string, path: string): boolean {
     return path === 'vapid-public-key' || /^subscription-status\/[^/]+$/.test(path)
   }
   if (method === 'POST') {
-    return path === 'subscribe' || path === 'preferences' || path === 'unsubscribe' || path === 'test'
+    // `rotate` is called by the service worker when the browser renews this device's push address.
+    return (
+      path === 'subscribe' || path === 'preferences' || path === 'unsubscribe' || path === 'rotate' || path === 'test'
+    )
   }
   return false
 }

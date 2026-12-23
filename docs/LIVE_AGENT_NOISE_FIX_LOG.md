@@ -16,15 +16,15 @@ Realtime.
 
 ## What was wrong
 
-| # | Problem | Effect |
-| --- | --- | --- |
-| 1 | Every ~20 ms slice of mic audio was boosted to almost full volume (up to 160x), after a 5x gain and a heavy compressor | A quiet room reached the AI as loud as speech |
-| 2 | "Is the visitor speaking?" was measured after that boost | Room noise counted as the visitor talking |
-| 3 | The end of a reply was estimated from the last audio chunk only, ignoring what was still queued | The app thought the agent had finished while it was still talking, so it reopened the mic early |
-| 4 | "Answer now" prompts fired 1.8 to 2 s after the last speech, but Gemini waits 1.8 s before it even ends the turn | Prompts could land on top of the normal reply and restart it |
-| 5 | A "respond immediately" prompt was sent as soon as the visitor spoke after an 8 s pause | The agent could start answering mid-sentence |
-| 6 | Only the first audio part of each server message was played | Parts of a reply could be lost. Google's docs say to process every part |
-| 7 | The "Speaking" status could stay on after the agent finished | Quiet-visitor prompts were blocked |
+| #   | Problem                                                                                                                | Effect                                                                                          |
+| --- | ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| 1   | Every ~20 ms slice of mic audio was boosted to almost full volume (up to 160x), after a 5x gain and a heavy compressor | A quiet room reached the AI as loud as speech                                                   |
+| 2   | "Is the visitor speaking?" was measured after that boost                                                               | Room noise counted as the visitor talking                                                       |
+| 3   | The end of a reply was estimated from the last audio chunk only, ignoring what was still queued                        | The app thought the agent had finished while it was still talking, so it reopened the mic early |
+| 4   | "Answer now" prompts fired 1.8 to 2 s after the last speech, but Gemini waits 1.8 s before it even ends the turn       | Prompts could land on top of the normal reply and restart it                                    |
+| 5   | A "respond immediately" prompt was sent as soon as the visitor spoke after an 8 s pause                                | The agent could start answering mid-sentence                                                    |
+| 6   | Only the first audio part of each server message was played                                                            | Parts of a reply could be lost. Google's docs say to process every part                         |
+| 7   | The "Speaking" status could stay on after the agent finished                                                           | Quiet-visitor prompts were blocked                                                              |
 
 ## What changed
 
@@ -48,11 +48,11 @@ Realtime.
 Chromium, with a recorded fan/traffic-style noise and a computer voice as the microphone, and a stand-in for the Gemini
 server.
 
-| Room | Noise-only frames sent as sound: before | After |
-| --- | --- | --- |
-| Normal room | 473 of 473 | 0 of 473 |
-| Loud room | 472 of 472 | 0 of 473 |
-| Quiet speaker | 472 of 472 | 0 of 473 |
+| Room          | Noise-only frames sent as sound: before | After    |
+| ------------- | --------------------------------------- | -------- |
+| Normal room   | 473 of 473                              | 0 of 473 |
+| Loud room     | 472 of 472                              | 0 of 473 |
+| Quiet speaker | 472 of 472                              | 0 of 473 |
 
 Speech was still sent in all three, including while the agent was talking. Type check passes. The production build could
 not be completed in the test environment because Google Fonts was blocked there.
@@ -69,11 +69,11 @@ not be completed in the test environment because Google Fonts was blocked there.
 Simulated voice in a room with echo. "Boost" is the browser's automatic mic volume, which Chrome applied; how strongly
 iPhones do this was not tested.
 
-| Distance | With boost | Without boost |
-| --- | --- | --- |
-| 0.5 m, 1 m, 2 m | Heard, can interrupt | Heard, can interrupt |
+| Distance        | With boost           | Without boost           |
+| --------------- | -------------------- | ----------------------- |
+| 0.5 m, 1 m, 2 m | Heard, can interrupt | Heard, can interrupt    |
 | 3 m, quiet room | Heard, can interrupt | Heard, cannot interrupt |
-| 3 m, noisy room | Heard, can interrupt | Not heard |
+| 3 m, noisy room | Heard, can interrupt | Not heard               |
 
 ## Known limits
 
