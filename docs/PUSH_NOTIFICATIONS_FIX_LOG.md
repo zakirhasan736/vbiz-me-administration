@@ -537,6 +537,21 @@ same address. Customers are not affected. Fixing it needs a separate address for
 
 ---
 
+## 2.26 sitemap.xml could not be read by Google — admin #94
+
+**What was wrong:** Search Console reported "xmlParseEntityRef: no name" and 0 discovered pages for
+`https://app.vbizme.com/sitemap.xml`. Next.js writes sitemap values into the XML without escaping them. Video entries
+include the card's job title ("Meet Ada – Sales & Marketing") and YouTube links contain `&`, so one raw `&` made the
+whole file invalid and Google indexed none of the cards.
+
+**What changed:** every URL and text value in the sitemap is XML-escaped (`src/lib/seo/xmlEscape.ts`, used in
+`src/app/sitemap.ts`). A test renders through Next's own sitemap writer with `&`, `<` and `>` in names, titles and
+links, and checks a real XML parser accepts it (`src/app/sitemap.test.ts`).
+
+**After deploy:** resubmit the sitemap in Search Console. It refreshes at most hourly.
+
+---
+
 ## 3. How it works now
 
 - **Two audiences, never mixed.** Owner alerts (contact saves, returning customers, notes, 1-on-1, wishes,
