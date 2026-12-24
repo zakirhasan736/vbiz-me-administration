@@ -295,13 +295,13 @@ export function NotificationFollowModal({
                         </p>
                         {mobileAppConnected ? (
                           <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
-                            Browser push paused
+                            App connected
                           </span>
                         ) : null}
                       </div>
                       <p className="vbiz-description mt-1 text-[11px] leading-snug">
-                        Get instant lock-screen &amp; floating alerts in <strong>vBiz Me Connects</strong> without
-                        browser spam warnings. Opening the app automatically pauses browser push on this phone.
+                        Install <strong>vBiz Me Connects</strong> for Android lock-screen alerts. Browser / PWA
+                        notifications keep working the same way.
                       </p>
                       <div className="mt-2.5 flex flex-col gap-1.5">
                         <button
@@ -309,12 +309,11 @@ export function NotificationFollowModal({
                           onClick={() => {
                             void openPublicCardInMobileApp(cardSlug).then(() => {
                               setMobileAppConnected(true)
-                              markNotificationSubscribed(cardSlug)
                             })
                           }}
                           className="vbiz-btn vbiz-modal-btn-primary flex w-full items-center justify-center gap-1.5 rounded-full py-2 text-xs font-bold shadow-sm transition-all active:scale-[0.98]"
                         >
-                          <Smartphone size={14} /> Open in vBiz Me Connects &amp; Pause Browser Push
+                          <Smartphone size={14} /> Open in vBiz Me Connects
                         </button>
                         <a
                           href={DEFAULT_ANDROID_APK_URL}
@@ -343,9 +342,7 @@ export function NotificationFollowModal({
                           ? iosChrome || canPromptAllow
                             ? 'Allow in Chrome / browser'
                             : "I've added it — Enable"
-                          : android
-                            ? 'Or Enable Browser / PWA Notifications'
-                            : 'Enable Notifications'}
+                          : 'Enable Notifications'}
                       <ArrowRight size={16} className="transition-transform group-hover:translate-x-1" />
                     </button>
                     <button
@@ -355,19 +352,6 @@ export function NotificationFollowModal({
                     >
                       Not Now
                     </button>
-                    {!android && cardSlug ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          void openPublicCardInMobileApp(cardSlug).then(() => {
-                            setMobileAppConnected(true)
-                          })
-                        }}
-                        className="vbiz-modal-btn-secondary flex w-full items-center justify-center gap-1.5 rounded-full border py-2.5 text-xs font-bold transition-all"
-                      >
-                        Open in vBiz Me Connects App
-                      </button>
-                    ) : null}
                   </div>
 
                   <div className="vbiz-modal-row mt-3 rounded-xl border p-2 text-left">

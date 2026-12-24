@@ -285,31 +285,29 @@ export function SaveCardPwaModal({
             Complete
           </button>
 
-          {cardSlug ? (
+          {cardSlug && isAndroid ? (
             <div className="mt-2.5 flex flex-col gap-2">
+              <a
+                href={DEFAULT_ANDROID_APK_URL}
+                download="vBiz-Me-Connects-Release.apk"
+                className="flex w-full items-center justify-center gap-2 rounded-xl border border-amber-400/40 bg-amber-400/15 px-4 py-2.5 text-xs font-bold tracking-wide text-amber-200 uppercase transition-all active:scale-[0.98]"
+              >
+                <Download className="h-4 w-4" />
+                Install Android Mobile App (APK)
+              </a>
               <button
                 type="button"
                 onClick={() => {
                   void openPublicCardInMobileApp(cardSlug).then(() => {
                     setMobileAppConnected(true)
-                    setInstallMessage('Opened in vBiz Me Connects. Browser push notifications paused on this phone.')
+                    setInstallMessage('Opened in vBiz Me Connects. PWA notifications on this phone keep working.')
                   })
                 }}
-                className="flex w-full items-center justify-center gap-2 rounded-xl border border-amber-400/40 bg-amber-400/15 px-4 py-2.5 text-xs font-bold tracking-wide text-amber-200 uppercase transition-all active:scale-[0.98]"
+                className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/10 px-4 py-2.5 text-xs font-bold tracking-wide uppercase transition-all active:scale-[0.98]"
               >
                 <Smartphone className="h-4 w-4" />
-                {mobileAppConnected ? 'Open in vBiz Me Connects (Browser Push Paused)' : 'Open in vBiz Me Connects App'}
+                {mobileAppConnected ? 'Reopen vBiz Me Connects' : 'Open in vBiz Me Connects App'}
               </button>
-              {isAndroid ? (
-                <a
-                  href={DEFAULT_ANDROID_APK_URL}
-                  download="vBiz-Me-Connects-Release.apk"
-                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/10 px-4 py-2.5 text-xs font-bold tracking-wide uppercase transition-all active:scale-[0.98]"
-                >
-                  <Download className="h-4 w-4" />
-                  Install Android Mobile App (APK)
-                </a>
-              ) : null}
             </div>
           ) : null}
         </div>

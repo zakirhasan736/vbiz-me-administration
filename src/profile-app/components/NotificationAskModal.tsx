@@ -206,8 +206,8 @@ export const NotificationAskModal = ({
                     <Smartphone size={14} /> Android Mobile App (Recommended)
                   </p>
                   <p className="mt-1 text-[11px] leading-snug text-zinc-300">
-                    Use <strong>vBiz Me Connects</strong> for instant lock-screen alerts &amp; automatically pause
-                    browser push on this phone.
+                    Install <strong>vBiz Me Connects</strong> for Android lock-screen alerts. Browser / PWA
+                    notifications keep working the same way.
                   </p>
                   <div className="mt-2 flex flex-col gap-1.5">
                     <button
@@ -248,9 +248,7 @@ export const NotificationAskModal = ({
                       ? iosChrome || canPromptAllow
                         ? 'Allow in Chrome / browser'
                         : "I've added it — Enable"
-                      : android
-                        ? 'Or Enable Browser / PWA Notifications'
-                        : 'Yes, Keep Me Updated'}
+                      : 'Yes, Keep Me Updated'}
                 </button>
                 <button
                   onClick={onClose}

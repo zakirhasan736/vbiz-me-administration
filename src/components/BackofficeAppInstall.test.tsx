@@ -42,11 +42,17 @@ describe('BackofficeAppInstall', () => {
     expect(host.textContent).toContain('Add the back office to your Home Screen')
     expect(host.textContent).toContain('not your public card')
     expect(host.textContent).toContain('does not get your owner alerts')
+    expect(host.textContent).toContain('until the iOS App Store app is ready')
+    expect(host.textContent).not.toContain('Install Android App (APK)')
   })
-  it('Android with install prompt: one-tap install button', async () => {
+  it('Android: native app install, and PWA install stays available', async () => {
     Object.assign(env, { android: true, canInstall: true })
     const host = await render()
-    expect(host.querySelector('button')?.textContent).toContain('Install back-office app')
+    expect(host.textContent).toContain('Install Android App (APK)')
+    expect(host.querySelector('a')?.getAttribute('href')).toBe('/downloads/vBiz-Me-Connects-Release.apk')
+    expect(host.textContent).toContain('Connect Phone to Back Office')
+    expect(host.textContent).toContain('Install back-office app')
+    expect(host.textContent).toContain('Browser and PWA notifications on this phone keep working')
   })
   it('already in the app: confirms, and hides in compact mode', async () => {
     env.standalone = true

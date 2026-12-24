@@ -1,13 +1,7 @@
 'use client'
 
-import { deactivateDashboardPush } from '@/lib/notifications'
 import { getOrCreateGuestId } from '@/profile-app/lib/guestId'
-import {
-  getReadyRegistration,
-  pausePushForWorker,
-  resolveVisitorPushEndpoint,
-  unsubscribeFromCard,
-} from '@/profile-app/lib/pushNotifications'
+import { getReadyRegistration, resolveVisitorPushEndpoint } from '@/profile-app/lib/pushNotifications'
 import { baseUrl } from '@/redux/api/api'
 import { store } from '@/redux/store'
 
@@ -42,49 +36,34 @@ export function clearMobileAppConnectedOnThisPhone() {
   }
 }
 
-/**
- * Pause browser SW Web Push on this phone once the user switches to the native
- * vBiz Me Connects mobile app, so they never receive duplicate browser + app notifications.
- */
-export async function pauseBrowserPushForMobileApp(cardSlug?: string): Promise<string | null> {
+/** Read this browser's current Web Push endpoint without changing the PWA subscription. */
+export async function readBrowserPushEndpoint(): Promise<string | null> {
   if (typeof window === 'undefined') return null
-  markMobileAppConnectedOnThisPhone()
-
-  let endpoint: string | null = null
   try {
-    endpoint = await resolveVisitorPushEndpoint(600)
+    const visitorEndpoint = await resolveVisitorPushEndpoint(600)
+    if (visitorEndpoint) return visitorEndpoint
   } catch {
-    endpoint = null
+    /* ignore */
   }
-
   try {
-    if (cardSlug?.trim()) {
-      await unsubscribeFromCard(cardSlug.trim()).catch(() => undefined)
-    }
-    await deactivateDashboardPush().catch(() => undefined)
-    await pausePushForWorker().catch(() => undefined)
     const reg = await getReadyRegistration().catch(() => null)
     const sub = await reg?.pushManager?.getSubscription().catch(() => null)
-    if (sub?.endpoint && !endpoint) {
-      endpoint = sub.endpoint
-    }
-    await sub?.unsubscribe().catch(() => undefined)
+    return sub?.endpoint || null
   } catch {
-    /* best effort */
+    return null
   }
-
-  return endpoint
 }
 
 /**
- * Build the deep link (`vbizme://connect?card=...&guestId=...&browserEndpoint=...`) for a public card
- * and pause this browser's Web Push subscription so the mobile app takes over cleanly.
+ * Build the deep link (`vbizme://connect?card=...&guestId=...&browserEndpoint=...`) for a public card.
+ * PWA push stays registered so existing Home Screen / browser alerts keep working.
  */
 export async function openPublicCardInMobileApp(cardSlug: string): Promise<void> {
   if (typeof window === 'undefined') return
   const slug = cardSlug.trim()
   const guestId = getOrCreateGuestId()
-  const browserEndpoint = await pauseBrowserPushForMobileApp(slug)
+  const browserEndpoint = await readBrowserPushEndpoint()
+  markMobileAppConnectedOnThisPhone()
 
   const params = new URLSearchParams()
   if (slug) params.set('card', slug)
@@ -96,16 +75,16 @@ export async function openPublicCardInMobileApp(cardSlug: string): Promise<void>
 }
 
 /**
- * Mint a one-tap Back Office exchange token (`GET /api/v1/app/connect/browser`),
- * pause this phone's browser Web Push, and open the vBiz Me Connects Android app
- * so the card owner is connected permanently in one tap.
+ * Mint a one-tap Back Office exchange token (`GET /api/v1/app/connect/browser`)
+ * and open the vBiz Me Connects Android app. PWA push on this phone is left as-is.
  */
 export async function openBackofficeInMobileApp(): Promise<{ deepLink: string; usedExchangeToken: boolean }> {
   if (typeof window === 'undefined') {
     return { deepLink: 'vbizme://connect', usedExchangeToken: false }
   }
 
-  const browserEndpoint = await pauseBrowserPushForMobileApp()
+  const browserEndpoint = await readBrowserPushEndpoint()
+  markMobileAppConnectedOnThisPhone()
   const token = store.getState().user?.token
   const apiRoot = baseUrl.replace(/\/$/, '')
 

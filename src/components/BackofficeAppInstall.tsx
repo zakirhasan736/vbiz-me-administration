@@ -22,13 +22,11 @@ function detectPlatform(): Platform {
 }
 
 /**
- * "Add the vBiz Me back office to your Home Screen" for card owners.
+ * Install guidance for card owners.
  *
- * Owner alerts are tied to the back-office app (manifest /backoffice.webmanifest, start "/"),
- * not to a public card's Home Screen icon (/vCard/{slug}/). On iPhone/iPad every Home Screen web
- * app has its own storage and its own push subscription, so an owner who installed their public
- * card got customer (follower) alerts there, never owner alerts. This makes the right install
- * obvious on every platform.
+ * iPhone/iPad: keep the existing PWA Add to Home Screen flow until the iOS App Store app is ready.
+ * Android: install the native vBiz Me Connects app. PWA / browser alerts keep working as they do now.
+ * Owner alerts stay tied to the back office, not a public card Home Screen icon.
  */
 export function BackofficeAppInstall({ compact = false }: { compact?: boolean }) {
   const [platform, setPlatform] = useState<Platform | null>(null)
@@ -84,15 +82,18 @@ export function BackofficeAppInstall({ compact = false }: { compact?: boolean })
       <div className="mb-2 flex items-center gap-2">
         <Home className="h-5 w-5 text-slate-500" />
         <h2 className="font-black text-slate-900 dark:text-white">
-          {iphone ? 'Add the back office to your Home Screen' : 'Install the vBiz Me back-office app'}
+          {iphone
+            ? 'Add the back office to your Home Screen'
+            : platform === 'android'
+              ? 'Install vBiz Me Connects on Android'
+              : 'Install the vBiz Me back-office app'}
         </h2>
       </div>
 
       {iphone ? (
         <>
           <p className="text-sm font-medium text-slate-600 dark:text-slate-300">
-            Required on iPhone and iPad (until the iOS Store app is released): alerts work via the Home Screen Web Push
-            PWA.
+            Required on iPhone and iPad until the iOS App Store app is ready: alerts work from the Home Screen PWA.
           </p>
           <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-sm font-medium text-slate-600 dark:text-slate-300">
             <li>Stay on this back-office page (not your public card).</li>
@@ -113,9 +114,8 @@ export function BackofficeAppInstall({ compact = false }: { compact?: boolean })
       ) : platform === 'android' ? (
         <>
           <p className="text-sm font-medium text-slate-600 dark:text-slate-300">
-            Recommended on Android: install <strong>vBiz Me Connects (Android APK)</strong> for instant lock-screen
-            alerts, floating heads-up banners, and Lead CRM Caller ID. Connecting the mobile app automatically pauses
-            browser push on this phone so you never get duplicates.
+            Install the Android app for lock-screen alerts. Browser and PWA notifications on this phone keep working the
+            same way.
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             <a
@@ -140,29 +140,33 @@ export function BackofficeAppInstall({ compact = false }: { compact?: boolean })
               {connectingApp
                 ? 'Connecting App…'
                 : mobileAppConnected
-                  ? 'Connected (One-Tap Reopen)'
-                  : 'Connect Phone to Back Office (One-Time)'}
+                  ? 'Reopen vBiz Me Connects'
+                  : 'Connect Phone to Back Office'}
             </button>
-            {canInstall ? (
-              <button
-                type="button"
-                disabled={installing}
-                onClick={() => {
-                  setInstalling(true)
-                  void promptInstall().finally(() => setInstalling(false))
-                }}
-                className="rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-60 dark:border-white/10 dark:text-slate-200"
-              >
-                {installing ? 'Installing…' : 'Or Add Browser PWA Shortcut'}
-              </button>
-            ) : null}
           </div>
           {mobileAppConnected ? (
             <p className="mt-2 flex items-center gap-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-300">
-              <CheckCircle2 className="h-3.5 w-3.5" /> Browser push is paused on this phone — vBiz Me Connects mobile
-              app is handling your alerts.
+              <CheckCircle2 className="h-3.5 w-3.5" /> vBiz Me Connects is connected on this phone.
             </p>
           ) : null}
+          {canInstall ? (
+            <button
+              type="button"
+              disabled={installing}
+              onClick={() => {
+                setInstalling(true)
+                void promptInstall().finally(() => setInstalling(false))
+              }}
+              className="mt-3 rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-60 dark:border-white/10 dark:text-slate-200"
+            >
+              {installing ? 'Installing…' : 'Install back-office app'}
+            </button>
+          ) : (
+            <p className="mt-2 text-sm font-medium text-slate-600 dark:text-slate-300">
+              You can also keep the PWA: open the browser menu (⋮) on this page and tap Install app or Add to Home
+              screen.
+            </p>
+          )}
           {cardIconNote}
         </>
       ) : (

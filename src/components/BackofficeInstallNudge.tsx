@@ -146,7 +146,7 @@ export function BackofficeInstallNudge() {
             <p className="mb-3 text-sm font-medium text-slate-600 dark:text-slate-300">
               {platform === 'ios'
                 ? 'On iPhone, new contacts, 1-on-1 requests, wishes and visitor alerts only reach your lock screen from the Back Office Home Screen app.'
-                : 'Install the Back Office app so new contacts, 1-on-1 requests, wishes and visitor alerts pop up on your lock screen and over other apps.'}
+                : 'Install vBiz Me Connects on Android so alerts can reach this phone. Browser and PWA notifications keep working the same way.'}
             </p>
             <BackofficeAppInstall />
             {platform === 'android' ? (
