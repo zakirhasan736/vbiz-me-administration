@@ -2,6 +2,11 @@
 
 import { PopOnScreenTip } from '@/components/PopOnScreenTip'
 import { isAndroidDevice } from '@/lib/push/iosPushGuidance'
+import {
+  DEFAULT_ANDROID_APK_URL,
+  isMobileAppConnectedOnThisPhone,
+  openPublicCardInMobileApp,
+} from '@/lib/push/mobileAppHandOff'
 
 import { isPushSupported, mapPushSubscribeError, subscribeToCard } from '@/lib/push/config'
 import {
@@ -24,7 +29,7 @@ import { DEFAULT_BACKEND_NOTIFICATION_PREFERENCES } from '@/lib/push/preferenceM
 import { notify } from '@/lib/toast/toast'
 import { IosPushHomeScreenSteps } from '@/profile-app/components/IosPushHomeScreenSteps'
 import { isOwnCardOnThisDevice } from '@/profile-app/lib/pushNotifications'
-import { ArrowRight, Bell, Check, ShieldCheck, Sparkles, X } from 'lucide-react'
+import { ArrowRight, Bell, Check, Download, ShieldCheck, Smartphone, Sparkles, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useState } from 'react'
 
@@ -67,6 +72,7 @@ export function NotificationFollowModal({
   const [iosChrome, setIosChrome] = useState(() => isIosChrome())
   const [androidBackup, setAndroidBackup] = useState(() => shouldShowAndroidHomeScreenBackupGuide())
   const [android] = useState(() => isAndroidDevice())
+  const [mobileAppConnected, setMobileAppConnected] = useState(() => isMobileAppConnectedOnThisPhone())
   const [canPromptAllow, setCanPromptAllow] = useState(() => canShowBrowserNotificationPrompt())
   const [desktopSafari, setDesktopSafari] = useState(() => isDesktopSafari())
   const [prevOpen, setPrevOpen] = useState(isOpen)
@@ -278,6 +284,49 @@ export function NotificationFollowModal({
                     </div>
                   ) : null}
 
+                  {android && cardSlug ? (
+                    <div
+                      data-testid="android-native-app-card"
+                      className="mb-3 rounded-2xl border border-amber-400/40 bg-amber-400/10 p-3 text-left"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="flex items-center gap-1.5 text-xs font-extrabold text-amber-200">
+                          <Smartphone size={14} /> Android Mobile App (Recommended)
+                        </p>
+                        {mobileAppConnected ? (
+                          <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+                            Browser push paused
+                          </span>
+                        ) : null}
+                      </div>
+                      <p className="vbiz-description mt-1 text-[11px] leading-snug">
+                        Get instant lock-screen &amp; floating alerts in <strong>vBiz Me Connects</strong> without
+                        browser spam warnings. Opening the app automatically pauses browser push on this phone.
+                      </p>
+                      <div className="mt-2.5 flex flex-col gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void openPublicCardInMobileApp(cardSlug).then(() => {
+                              setMobileAppConnected(true)
+                              markNotificationSubscribed(cardSlug)
+                            })
+                          }}
+                          className="vbiz-btn vbiz-modal-btn-primary flex w-full items-center justify-center gap-1.5 rounded-full py-2 text-xs font-bold shadow-sm transition-all active:scale-[0.98]"
+                        >
+                          <Smartphone size={14} /> Open in vBiz Me Connects &amp; Pause Browser Push
+                        </button>
+                        <a
+                          href={DEFAULT_ANDROID_APK_URL}
+                          download="vBiz-Me-Connects-Release.apk"
+                          className="vbiz-modal-btn-secondary flex w-full items-center justify-center gap-1.5 rounded-full border py-2 text-xs font-bold transition-all"
+                        >
+                          <Download size={14} /> Install Android App (APK)
+                        </a>
+                      </div>
+                    </div>
+                  ) : null}
+
                   <div className="flex flex-col gap-2">
                     <button
                       type="button"
@@ -294,7 +343,9 @@ export function NotificationFollowModal({
                           ? iosChrome || canPromptAllow
                             ? 'Allow in Chrome / browser'
                             : "I've added it — Enable"
-                          : 'Enable Notifications'}
+                          : android
+                            ? 'Or Enable Browser / PWA Notifications'
+                            : 'Enable Notifications'}
                       <ArrowRight size={16} className="transition-transform group-hover:translate-x-1" />
                     </button>
                     <button
@@ -304,6 +355,19 @@ export function NotificationFollowModal({
                     >
                       Not Now
                     </button>
+                    {!android && cardSlug ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void openPublicCardInMobileApp(cardSlug).then(() => {
+                            setMobileAppConnected(true)
+                          })
+                        }}
+                        className="vbiz-modal-btn-secondary flex w-full items-center justify-center gap-1.5 rounded-full border py-2.5 text-xs font-bold transition-all"
+                      >
+                        Open in vBiz Me Connects App
+                      </button>
+                    ) : null}
                   </div>
 
                   <div className="vbiz-modal-row mt-3 rounded-xl border p-2 text-left">

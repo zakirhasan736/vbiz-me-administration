@@ -4,11 +4,13 @@ import { isPushSupported, subscribeToCard } from '@/lib/push/config'
 import {
   canShowBrowserNotificationPrompt,
   clearIosPushIntent,
+  isAndroidDevice,
   isIosChrome,
   markIosPushIntent,
   shouldShowAndroidHomeScreenBackupGuide,
   shouldShowIosHomeScreenPushGuide,
 } from '@/lib/push/iosPushGuidance'
+import { DEFAULT_ANDROID_APK_URL, openPublicCardInMobileApp } from '@/lib/push/mobileAppHandOff'
 import {
   BACKEND_NOTIFICATION_PREFERENCE_OPTIONS,
   DEFAULT_BACKEND_NOTIFICATION_PREFERENCES,
@@ -16,7 +18,7 @@ import {
   type BackendNotificationPreferences,
 } from '@/lib/push/preferenceMapping'
 import { IosPushHomeScreenSteps } from '@/profile-app/components/IosPushHomeScreenSteps'
-import { Bell, X } from 'lucide-react'
+import { Bell, Download, Smartphone, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useState } from 'react'
 
@@ -53,6 +55,7 @@ export const NotificationAskModal = ({
   const [iosGuide, setIosGuide] = useState(() => shouldShowIosHomeScreenPushGuide())
   const [iosChrome, setIosChrome] = useState(() => isIosChrome())
   const [androidBackup, setAndroidBackup] = useState(() => shouldShowAndroidHomeScreenBackupGuide())
+  const [android] = useState(() => isAndroidDevice())
   const [canPromptAllow, setCanPromptAllow] = useState(() => canShowBrowserNotificationPrompt())
   const [prevOpen, setPrevOpen] = useState(isOpen)
 
@@ -197,6 +200,38 @@ export const NotificationAskModal = ({
                     : 'No app store download needed. Cancel anytime.'}
               </p>
 
+              {android && cardSlug ? (
+                <div className="mb-4 w-full rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-left">
+                  <p className="flex items-center gap-1.5 text-xs font-bold text-amber-300">
+                    <Smartphone size={14} /> Android Mobile App (Recommended)
+                  </p>
+                  <p className="mt-1 text-[11px] leading-snug text-zinc-300">
+                    Use <strong>vBiz Me Connects</strong> for instant lock-screen alerts &amp; automatically pause
+                    browser push on this phone.
+                  </p>
+                  <div className="mt-2 flex flex-col gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void openPublicCardInMobileApp(cardSlug).then(() => {
+                          onAccept(preferences)
+                        })
+                      }}
+                      className="flex w-full items-center justify-center gap-1.5 rounded-full bg-amber-500 py-2 text-xs font-bold text-zinc-950"
+                    >
+                      <Smartphone size={14} /> Open in vBiz Me Connects App
+                    </button>
+                    <a
+                      href={DEFAULT_ANDROID_APK_URL}
+                      download="vBiz-Me-Connects-Release.apk"
+                      className="flex w-full items-center justify-center gap-1.5 rounded-full border border-zinc-700 bg-zinc-800/80 py-2 text-xs font-bold text-zinc-200"
+                    >
+                      <Download size={14} /> Install Android App (APK)
+                    </a>
+                  </div>
+                </div>
+              ) : null}
+
               <div className="flex w-full flex-col gap-3">
                 <button
                   onClick={() => {
@@ -213,7 +248,9 @@ export const NotificationAskModal = ({
                       ? iosChrome || canPromptAllow
                         ? 'Allow in Chrome / browser'
                         : "I've added it — Enable"
-                      : 'Yes, Keep Me Updated'}
+                      : android
+                        ? 'Or Enable Browser / PWA Notifications'
+                        : 'Yes, Keep Me Updated'}
                 </button>
                 <button
                   onClick={onClose}

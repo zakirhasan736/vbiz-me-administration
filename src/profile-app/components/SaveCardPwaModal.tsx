@@ -3,6 +3,11 @@
 import { isVideoUrl } from '@/lib/mediaUrl'
 import { buildProfileIconPath, buildProfilePath } from '@/lib/profileRoutes'
 import {
+  DEFAULT_ANDROID_APK_URL,
+  isMobileAppConnectedOnThisPhone,
+  openPublicCardInMobileApp,
+} from '@/lib/push/mobileAppHandOff'
+import {
   getPwaBadgeCountSnapshot,
   getServerPwaBadgeCountSnapshot,
   subscribePwaBadgeCount,
@@ -16,7 +21,19 @@ import { useProfileDisplay } from '@/profile-app/lib/profileDisplayContext'
 import { useAuth } from '@/providers/AuthProvider'
 import { useGetProfilesQuery } from '@/redux/features/profiles/profiles.api'
 import { useGetAboutMeQuery } from '@/redux/features/sections/aboutMe.api'
-import { Check, Cloud, Home, Loader2, Lock, Smartphone, Sparkles, WifiOff, X, type LucideIcon } from 'lucide-react'
+import {
+  Check,
+  Cloud,
+  Download,
+  Home,
+  Loader2,
+  Lock,
+  Smartphone,
+  Sparkles,
+  WifiOff,
+  X,
+  type LucideIcon,
+} from 'lucide-react'
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 
 type SaveCardPwaModalProps = {
@@ -47,6 +64,7 @@ export function SaveCardPwaModal({
   const [nativeAdded, setNativeAdded] = useState(false)
   const [offlineReady, setOfflineReady] = useState(false)
   const [cacheChecking, setCacheChecking] = useState(false)
+  const [mobileAppConnected, setMobileAppConnected] = useState(() => isMobileAppConnectedOnThisPhone())
   const added = isInstalled || nativeAdded
 
   const profileId = cardOwnerId?.trim() || ''
@@ -266,6 +284,34 @@ export function SaveCardPwaModal({
             <Check className="h-4 w-4" />
             Complete
           </button>
+
+          {cardSlug ? (
+            <div className="mt-2.5 flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  void openPublicCardInMobileApp(cardSlug).then(() => {
+                    setMobileAppConnected(true)
+                    setInstallMessage('Opened in vBiz Me Connects. Browser push notifications paused on this phone.')
+                  })
+                }}
+                className="flex w-full items-center justify-center gap-2 rounded-xl border border-amber-400/40 bg-amber-400/15 px-4 py-2.5 text-xs font-bold tracking-wide text-amber-200 uppercase transition-all active:scale-[0.98]"
+              >
+                <Smartphone className="h-4 w-4" />
+                {mobileAppConnected ? 'Open in vBiz Me Connects (Browser Push Paused)' : 'Open in vBiz Me Connects App'}
+              </button>
+              {isAndroid ? (
+                <a
+                  href={DEFAULT_ANDROID_APK_URL}
+                  download="vBiz-Me-Connects-Release.apk"
+                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/10 px-4 py-2.5 text-xs font-bold tracking-wide uppercase transition-all active:scale-[0.98]"
+                >
+                  <Download className="h-4 w-4" />
+                  Install Android Mobile App (APK)
+                </a>
+              ) : null}
+            </div>
+          ) : null}
         </div>
       </div>
     </ProfileModalShell>

@@ -10,6 +10,7 @@ import {
   NOTIFICATIONS_EVENT,
 } from '@/lib/notifications'
 import { isIosDevice, readNotificationPermission, shouldShowIosHomeScreenPushGuide } from '@/lib/push/iosPushGuidance'
+import { isMobileAppConnectedOnThisPhone } from '@/lib/push/mobileAppHandOff'
 import { isOwnerPushPending, markOwnerPushPending, registerOwnerPushForCurrentUser } from '@/lib/push/registerOwnerPush'
 import { canPromptInstall, promptInstall, subscribeInstallPrompt } from '@/lib/pwa/installPrompt'
 import { Bell, X } from 'lucide-react'
@@ -40,12 +41,14 @@ export function DashboardPushPrompt() {
   }, [])
 
   const syncOwnerPush = useCallback(async () => {
+    if (isMobileAppConnectedOnThisPhone()) return { registered: 0 }
     if (!getNotificationPrefs().browserPush) return { registered: 0 }
     if (readNotificationPermission() !== 'granted') return { registered: 0 }
     return registerOwnerPushForCurrentUser()
   }, [])
 
   const maybeOpen = useCallback(() => {
+    if (isMobileAppConnectedOnThisPhone()) return
     if (shouldShowIosHomeScreenPushGuide()) {
       if (!getNotificationPrefs().browserPush) return
       setIosGuide(true)
@@ -75,6 +78,7 @@ export function DashboardPushPrompt() {
 
     const run = async () => {
       if (cancelled) return
+      if (isMobileAppConnectedOnThisPhone()) return
       if (!getNotificationPrefs().browserPush) return
       // iPhone/iPad Safari or Chrome tab: no push until opened from the Home Screen icon.
       // Previously this silently returned, so iPhone owners never learned why alerts

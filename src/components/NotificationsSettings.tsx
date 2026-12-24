@@ -16,6 +16,7 @@ import {
   readNotificationPermission,
   shouldShowIosHomeScreenPushGuide,
 } from '@/lib/push/iosPushGuidance'
+import { clearMobileAppConnectedOnThisPhone, isMobileAppConnectedOnThisPhone } from '@/lib/push/mobileAppHandOff'
 import { directlyOwnedIds, sendOwnerTestPush } from '@/lib/push/registerOwnerPush'
 import { getReadyRegistration, isOwnerPushDevice, pausePushForWorker } from '@/profile-app/lib/pushNotifications'
 import { useAuth } from '@/providers/AuthProvider'
@@ -42,6 +43,7 @@ export default function NotificationsSettings() {
   const [confirmOff, setConfirmOff] = useState(false)
   const [android, setAndroid] = useState(false)
   const [ios, setIos] = useState(false)
+  const [mobileAppActive, setMobileAppActive] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -57,6 +59,7 @@ export default function NotificationsSettings() {
       setIsOwner(isOwnerPushDevice())
       setPushOn(getNotificationPrefs().browserPush)
       setHasSub(Boolean(sub))
+      setMobileAppActive(isMobileAppConnectedOnThisPhone())
     })()
     return () => {
       cancelled = true
@@ -70,6 +73,7 @@ export default function NotificationsSettings() {
     setHasSub(Boolean(sub))
     setIsOwner(isOwnerPushDevice())
     setPushOn(getNotificationPrefs().browserPush)
+    setMobileAppActive(isMobileAppConnectedOnThisPhone())
     window.dispatchEvent(new Event(NOTIFICATIONS_EVENT))
   }
 
@@ -77,6 +81,7 @@ export default function NotificationsSettings() {
     setBusy(true)
     setTestResult(null)
     try {
+      clearMobileAppConnectedOnThisPhone()
       // Same path as the bell: saves the preference, asks for permission if needed, clears the
       // worker pause and registers this device for owner alerts.
       await activateDashboardPush()
@@ -114,7 +119,7 @@ export default function NotificationsSettings() {
   }
 
   const status =
-    perm === 'granted' && pushOn && hasSub && isOwner
+    mobileAppActive || (perm === 'granted' && pushOn && hasSub && isOwner)
       ? 'ready'
       : perm === 'denied'
         ? 'blocked'
@@ -155,30 +160,34 @@ export default function NotificationsSettings() {
           )}
           <div>
             <p className="font-black text-slate-900 dark:text-white">
-              {status === 'ready'
-                ? 'This device is ready'
-                : status === 'blocked'
-                  ? 'Notifications blocked'
-                  : status === 'unsupported'
-                    ? 'This browser can’t show notifications'
-                    : iosGuide
-                      ? 'Add to Home Screen first'
-                      : perm === 'granted'
-                        ? 'Alerts are off on this device'
-                        : 'Allow notifications'}
+              {mobileAppActive
+                ? 'vBiz Me Connects Mobile App Active (Browser Push Paused)'
+                : status === 'ready'
+                  ? 'This device is ready'
+                  : status === 'blocked'
+                    ? 'Notifications blocked'
+                    : status === 'unsupported'
+                      ? 'This browser can’t show notifications'
+                      : iosGuide
+                        ? 'Add to Home Screen first'
+                        : perm === 'granted'
+                          ? 'Alerts are off on this device'
+                          : 'Allow notifications'}
             </p>
             <p className="mt-1 text-sm font-medium text-slate-600 dark:text-slate-300">
-              {status === 'ready'
-                ? `Receiving owner alerts for ${ownedIds.length} card${ownedIds.length === 1 ? '' : 's'}. Shows on lock screen even when the app is closed.`
-                : status === 'blocked'
-                  ? 'Open browser/site settings → Notifications → Allow for vBiz Me, then return here.'
-                  : status === 'unsupported'
-                    ? 'Open vBiz Me in Chrome, Edge, Safari or Firefox (on iPhone, from the Home Screen icon) to get alerts.'
-                    : perm === 'granted'
-                      ? 'Notifications are allowed in your browser, but this device is not receiving vBiz Me alerts. Turn them back on below.'
-                      : iosGuide
-                        ? 'On iPhone/iPad, Web Push only works after you add vBiz Me to the Home Screen and open it from the icon.'
-                        : 'Tap Allow so owner alerts (viewer return, contact saved, 1-on-1, notes) reach your lock screen.'}
+              {mobileAppActive
+                ? `Your vBiz Me Connects mobile app is connected for ${ownedIds.length} card${ownedIds.length === 1 ? '' : 's'}. Browser push notifications are automatically paused on this phone so you don't receive duplicates.`
+                : status === 'ready'
+                  ? `Receiving owner alerts for ${ownedIds.length} card${ownedIds.length === 1 ? '' : 's'}. Shows on lock screen even when the app is closed.`
+                  : status === 'blocked'
+                    ? 'Open browser/site settings → Notifications → Allow for vBiz Me, then return here.'
+                    : status === 'unsupported'
+                      ? 'Open vBiz Me in Chrome, Edge, Safari or Firefox (on iPhone, from the Home Screen icon) to get alerts.'
+                      : perm === 'granted'
+                        ? 'Notifications are allowed in your browser, but this device is not receiving vBiz Me alerts. Turn them back on below.'
+                        : iosGuide
+                          ? 'On iPhone/iPad, Web Push only works after you add vBiz Me to the Home Screen and open it from the icon.'
+                          : 'Tap Allow so owner alerts (viewer return, contact saved, 1-on-1, notes) reach your lock screen.'}
             </p>
           </div>
         </div>
