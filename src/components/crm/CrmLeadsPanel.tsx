@@ -132,12 +132,15 @@ function cardsLabel(lead: CrmLeadRow): string {
 export function CrmLeadsPanel({
   onOpenScheduleItem,
   onOpenEventItem,
+  initialSearch = '',
 }: {
+  /** From `/crm?tab=leads&q=…`: the phone app's caller panel opens one lead. */
+  initialSearch?: string
   onOpenScheduleItem?: (item: LeadScheduleRow) => void
   onOpenEventItem?: (item: LeadEventRow) => void
 } = {}) {
   const [skip, setSkip] = useState(0)
-  const [search, setSearch] = useState('')
+  const [search, setSearch] = useState(initialSearch)
   const [accum, setAccum] = useState<CrmLeadRow[]>([])
   const [addOpen, setAddOpen] = useState(false)
   const [editingLead, setEditingLead] = useState<CrmLeadRow | null>(null)

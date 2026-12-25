@@ -202,6 +202,8 @@ export default function CrmWorkspace() {
       {tab === 'dashboard' ? <CrmHomeDashboard onOpenTab={setTab} /> : null}
       {tab === 'leads' ? (
         <CrmLeadsPanel
+          key={searchParams.get('q') || ''}
+          initialSearch={searchParams.get('q') || ''}
           onOpenScheduleItem={(item) => {
             setFocusTarget({ tab: 'calendar', id: item.id, date: item.date })
             setTab('calendar')
