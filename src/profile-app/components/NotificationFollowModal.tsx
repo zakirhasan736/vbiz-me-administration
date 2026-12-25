@@ -6,6 +6,7 @@ import {
   DEFAULT_ANDROID_APK_URL,
   isMobileAppConnectedOnThisPhone,
   openPublicCardInMobileApp,
+  recordDeferredCardInstallHandoff,
 } from '@/lib/push/mobileAppHandOff'
 
 import { isPushSupported, mapPushSubscribeError, subscribeToCard } from '@/lib/push/config'
@@ -318,6 +319,9 @@ export function NotificationFollowModal({
                         <a
                           href={DEFAULT_ANDROID_APK_URL}
                           download="vBiz-Me-Connects-Release.apk"
+                          onClick={() => {
+                            void recordDeferredCardInstallHandoff(cardSlug)
+                          }}
                           className="vbiz-modal-btn-secondary flex w-full items-center justify-center gap-1.5 rounded-full border py-2 text-xs font-bold transition-all"
                         >
                           <Download size={14} /> Install Android App (APK)

@@ -50,6 +50,13 @@ describe('session policy', () => {
     )
   })
 
+  it('returns every role to the phone app link page after login', () => {
+    for (const role of ['admin', 'super-admin', 'vcard-owner', 'corporate-owner']) {
+      expect(resolvePostLoginPath(role, '/app-connect')).toBe('/app-connect')
+    }
+    expect(resolvePostLoginPath('admin', '/app-connect-other')).toBe('/admin/dashboard')
+  })
+
   it('treats missing, malformed, and expired tokens as expired', () => {
     expect(isJwtExpired(null)).toBe(true)
     expect(isJwtExpired('not-a-jwt')).toBe(true)

@@ -6,6 +6,7 @@ import {
   DEFAULT_ANDROID_APK_URL,
   isMobileAppConnectedOnThisPhone,
   openPublicCardInMobileApp,
+  recordDeferredCardInstallHandoff,
 } from '@/lib/push/mobileAppHandOff'
 import {
   getPwaBadgeCountSnapshot,
@@ -290,6 +291,9 @@ export function SaveCardPwaModal({
               <a
                 href={DEFAULT_ANDROID_APK_URL}
                 download="vBiz-Me-Connects-Release.apk"
+                onClick={() => {
+                  void recordDeferredCardInstallHandoff(cardSlug)
+                }}
                 className="flex w-full items-center justify-center gap-2 rounded-xl border border-amber-400/40 bg-amber-400/15 px-4 py-2.5 text-xs font-bold tracking-wide text-amber-200 uppercase transition-all active:scale-[0.98]"
               >
                 <Download className="h-4 w-4" />

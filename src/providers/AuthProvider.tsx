@@ -5,6 +5,9 @@ import { useAppSelector } from '@/hooks/redux'
 import type { IUser } from '@/interfaces/user.interface'
 import { refreshSession, resetRefreshSessionLock } from '@/lib/auth/sessionClient'
 import {
+  APP_CONNECT_PATH,
+  consumePostLoginPath,
+  hasPendingAppConnect,
   isJwtExpired,
   jwtExpiresAt,
   redirectToRoleHome,
@@ -252,12 +255,28 @@ function AccountStatusSync() {
   return null
 }
 
+/** Finishes a phone-app link after a social login, which lands on the back-office home. */
+function AppConnectResume() {
+  const { user, loading } = useAuth()
+
+  useEffect(() => {
+    if (loading || !user || !hasPendingAppConnect()) return
+    const { pathname } = window.location
+    if (pathname.startsWith('/login') || pathname === APP_CONNECT_PATH || isPublicVisitorPath(pathname)) return
+    consumePostLoginPath()
+    window.location.replace(APP_CONNECT_PATH)
+  }, [user, loading])
+
+  return null
+}
+
 export default function AuthProvider({ children }: { children: ReactNode }) {
   useAuthBootstrap()
   return (
     <>
       <AccountStatusSync />
       <SilentSessionRenewal />
+      <AppConnectResume />
       {children}
     </>
   )

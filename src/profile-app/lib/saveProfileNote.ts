@@ -1,4 +1,5 @@
 import type { SavedNote } from '@/interfaces/api/saveNote'
+import { getOrCreateGuestId } from '@/profile-app/lib/guestId'
 import { resolveVisitorPushEndpoint } from '@/profile-app/lib/pushNotifications'
 import { baseUrl } from '@/redux/api/publicApi'
 
@@ -44,6 +45,10 @@ export async function saveProfileNote(
   })
   if (options.authorName?.trim()) params.set('author_name', options.authorName.trim())
   if (options.visitorId?.trim()) params.set('visitor_id', options.visitorId.trim())
+
+  // Same id as "Save contact", so replies can follow this visitor into the phone app.
+  const guestId = getOrCreateGuestId()
+  if (guestId) params.set('guest_id', guestId)
 
   // Owner replies reach this visitor by push when the browser allowed notifications.
   const pushEndpoint = await resolveVisitorPushEndpoint()

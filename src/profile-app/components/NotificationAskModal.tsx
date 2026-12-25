@@ -10,7 +10,11 @@ import {
   shouldShowAndroidHomeScreenBackupGuide,
   shouldShowIosHomeScreenPushGuide,
 } from '@/lib/push/iosPushGuidance'
-import { DEFAULT_ANDROID_APK_URL, openPublicCardInMobileApp } from '@/lib/push/mobileAppHandOff'
+import {
+  DEFAULT_ANDROID_APK_URL,
+  openPublicCardInMobileApp,
+  recordDeferredCardInstallHandoff,
+} from '@/lib/push/mobileAppHandOff'
 import {
   BACKEND_NOTIFICATION_PREFERENCE_OPTIONS,
   DEFAULT_BACKEND_NOTIFICATION_PREFERENCES,
@@ -224,6 +228,9 @@ export const NotificationAskModal = ({
                     <a
                       href={DEFAULT_ANDROID_APK_URL}
                       download="vBiz-Me-Connects-Release.apk"
+                      onClick={() => {
+                        void recordDeferredCardInstallHandoff(cardSlug)
+                      }}
                       className="flex w-full items-center justify-center gap-1.5 rounded-full border border-zinc-700 bg-zinc-800/80 py-2 text-xs font-bold text-zinc-200"
                     >
                       <Download size={14} /> Install Android App (APK)

@@ -3,6 +3,8 @@ import { homePathForOwnerMode, ownerOfficeRedirectPath, type OwnerMode } from '@
 import { isPublicCardMetaPath, isPublicCardPagePath } from '@/lib/profileRoutes'
 
 export const SESSION_EXPIRED_LOGIN_PATH = '/login'
+/** Opened by the vBiz Me Connects phone app to link the signed-in account. */
+export const APP_CONNECT_PATH = '/app-connect'
 export const SESSION_EXPIRED_STORAGE_KEY = 'vbiz.session-expired'
 /** @deprecated Session expiry popups removed — event kept for backwards-compatible tests. */
 export const SESSION_EXPIRING_EVENT = 'vbiz:session-expiring'
@@ -159,6 +161,17 @@ export function rememberPostLoginPath(path?: string | null): void {
   }
 }
 
+/** Google/Facebook sign-in returns to the back-office home, so the pending app link is picked up from there. */
+export function hasPendingAppConnect(): boolean {
+  if (typeof document === 'undefined') return false
+  const match = document.cookie.match(/(?:^|; )redirect_after_login=([^;]*)/)
+  try {
+    return decodeURIComponent(match?.[1] || '').split(/[?#]/)[0] === APP_CONNECT_PATH
+  } catch {
+    return false
+  }
+}
+
 export function consumePostLoginPath(): string | null {
   if (typeof window === 'undefined') return null
   const fromQuery = sanitizePostLoginPath(
@@ -206,6 +219,8 @@ export function resolvePostLoginPath(
   if (!requested || !requested.startsWith('/') || requested.startsWith('//') || requested.startsWith('/login')) {
     return fallback
   }
+
+  if (requested.split(/[?#]/)[0] === APP_CONNECT_PATH) return requested
 
   // A card-owner session must never be sent into the staff console by a stale redirect cookie.
   if (requested.startsWith('/admin') && !isStaffRole(resolved.role)) return fallback

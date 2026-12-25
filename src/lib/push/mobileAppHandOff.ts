@@ -1,13 +1,44 @@
 'use client'
 
+import { refreshSession } from '@/lib/auth/sessionClient'
+import { APP_CONNECT_PATH } from '@/lib/auth/sessionPolicy'
+import { isAndroidDevice } from '@/lib/push/iosPushGuidance'
 import { getOrCreateGuestId } from '@/profile-app/lib/guestId'
 import { getReadyRegistration, resolveVisitorPushEndpoint } from '@/profile-app/lib/pushNotifications'
 import { baseUrl } from '@/redux/api/api'
+import { updateAuthState } from '@/redux/features/auth/user.slice'
 import { store } from '@/redux/store'
 
 export const MOBILE_APP_CONNECTED_KEY = 'vbiz_mobile_app_connected_at'
+const LAST_APP_CARD_KEY = 'vbiz_app_last_card'
+const ANDROID_APP_ID = 'com.vbizme.connects'
 export const DEFAULT_ANDROID_APK_URL =
   process.env.NEXT_PUBLIC_ANDROID_APK_URL?.trim() || '/downloads/vBiz-Me-Connects-Release.apk'
+
+function rememberAppCard(slug: string) {
+  try {
+    localStorage.setItem(LAST_APP_CARD_KEY, slug)
+  } catch {
+    /* ignore */
+  }
+}
+
+/** The card this browser last chose to install / open the app for. */
+export function readLastAppCard(): string | null {
+  try {
+    return localStorage.getItem(LAST_APP_CARD_KEY)?.trim() || null
+  } catch {
+    return null
+  }
+}
+
+/** On Android the link names our app, so no other app can pick up the one-time token. */
+function buildAppLink(params: URLSearchParams): string {
+  const query = params.toString()
+  return isAndroidDevice()
+    ? `intent://connect?${query}#Intent;scheme=vbizme;package=${ANDROID_APP_ID};end`
+    : `vbizme://connect?${query}`
+}
 
 export function isMobileAppConnectedOnThisPhone(): boolean {
   if (typeof window === 'undefined') return false
@@ -55,68 +86,96 @@ export async function readBrowserPushEndpoint(): Promise<string | null> {
 }
 
 /**
- * Build the deep link (`vbizme://connect?card=...&guestId=...&browserEndpoint=...`) for a public card.
- * PWA push stays registered so existing Home Screen / browser alerts keep working.
+ * Record a short-lived deferred handoff on the backend when a visitor taps "Install Android App (APK)"
+ * on a public card page, so the freshly installed APK automatically links this card on first launch.
  */
-export async function openPublicCardInMobileApp(cardSlug: string): Promise<void> {
+export async function recordDeferredCardInstallHandoff(cardSlug: string): Promise<void> {
   if (typeof window === 'undefined') return
+  const slug = cardSlug.trim()
+  if (!slug) return
+  rememberAppCard(slug)
+  const guestId = getOrCreateGuestId()
+  const browserEndpoint = await readBrowserPushEndpoint().catch(() => null)
+  const apiRoot = baseUrl.replace(/\/$/, '')
+  try {
+    await fetch(`${apiRoot}/app/connect/deferred`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      keepalive: true,
+      body: JSON.stringify({
+        cardSlug: slug,
+        guestId: guestId || undefined,
+        browserEndpoint: browserEndpoint || undefined,
+      }),
+    })
+  } catch {
+    /* non-blocking */
+  }
+}
+
+/** Link that follows a public card in the app. PWA push stays registered. */
+export async function createPublicCardAppLink(cardSlug: string): Promise<string> {
   const slug = cardSlug.trim()
   const guestId = getOrCreateGuestId()
   const browserEndpoint = await readBrowserPushEndpoint()
-  markMobileAppConnectedOnThisPhone()
-
-  const params = new URLSearchParams()
-  if (slug) params.set('card', slug)
+  const params = new URLSearchParams({ card: slug })
   if (guestId) params.set('guestId', guestId)
   if (browserEndpoint) params.set('browserEndpoint', browserEndpoint)
-
-  const deepLink = `vbizme://connect?${params.toString()}`
-  window.location.href = deepLink
+  return buildAppLink(params)
 }
 
-/**
- * Mint a one-tap Back Office exchange token (`GET /api/v1/app/connect/browser`)
- * and open the vBiz Me Connects Android app. PWA push on this phone is left as-is.
- */
-export async function openBackofficeInMobileApp(): Promise<{ deepLink: string; usedExchangeToken: boolean }> {
-  if (typeof window === 'undefined') {
-    return { deepLink: 'vbizme://connect', usedExchangeToken: false }
-  }
-
-  const browserEndpoint = await readBrowserPushEndpoint()
+export async function openPublicCardInMobileApp(cardSlug: string): Promise<void> {
+  if (typeof window === 'undefined' || !cardSlug.trim()) return
+  rememberAppCard(cardSlug.trim())
+  const link = await createPublicCardAppLink(cardSlug)
   markMobileAppConnectedOnThisPhone()
-  const token = store.getState().user?.token
-  const apiRoot = baseUrl.replace(/\/$/, '')
+  window.location.href = link
+}
+
+export type BackofficeAppLink = { status: 'ready'; link: string } | { status: 'signed-out' } | { status: 'error' }
+
+/** Mint a one-time token for the signed-in account and return the link that connects the app. */
+export async function createBackofficeAppLink(): Promise<BackofficeAppLink> {
+  const browserEndpoint = await readBrowserPushEndpoint()
+  const url = new URL(`${baseUrl.replace(/\/$/, '')}/app/connect/browser`)
+  if (browserEndpoint) url.searchParams.set('browserEndpoint', browserEndpoint)
+
+  const request = (token?: string | null) =>
+    fetch(url, {
+      credentials: 'include',
+      cache: 'no-store',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    })
 
   try {
-    const query = browserEndpoint ? `?browserEndpoint=${encodeURIComponent(browserEndpoint)}` : ''
-    const res = await fetch(`${apiRoot}/app/connect/browser${query}`, {
-      method: 'GET',
-      credentials: 'include',
-      headers: {
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-    })
-    if (res.ok) {
-      const json = (await res.json()) as {
-        data?: { exchangeToken?: string; deepLink?: string }
-      }
-      const exchangeToken = json?.data?.exchangeToken
-      if (exchangeToken) {
-        const params = new URLSearchParams({ token: exchangeToken })
-        if (browserEndpoint) params.set('browserEndpoint', browserEndpoint)
-        const deepLink = `vbizme://connect?${params.toString()}`
-        window.location.href = deepLink
-        return { deepLink, usedExchangeToken: true }
-      }
+    const token = store.getState().user?.token
+    let res = await request(token)
+    if (res.status === 401 || res.status === 403) {
+      const renewed = await refreshSession(token)
+      if (!renewed.accessToken) return { status: renewed.hardExpired ? 'signed-out' : 'error' }
+      store.dispatch(updateAuthState({ token: renewed.accessToken }))
+      res = await request(renewed.accessToken)
     }
+    if (!res.ok) return { status: 'error' }
+    const json = (await res.json()) as { data?: { exchangeToken?: string } }
+    const exchangeToken = json?.data?.exchangeToken
+    if (!exchangeToken) return { status: 'error' }
+    const params = new URLSearchParams({ token: exchangeToken })
+    if (browserEndpoint) params.set('browserEndpoint', browserEndpoint)
+    return { status: 'ready', link: buildAppLink(params) }
   } catch {
-    /* fallback to direct deep link */
+    return { status: 'error' }
   }
+}
 
-  const params = new URLSearchParams()
-  if (browserEndpoint) params.set('browserEndpoint', browserEndpoint)
-  const deepLink = params.toString() ? `vbizme://connect?${params.toString()}` : 'vbizme://connect'
-  window.location.href = deepLink
-  return { deepLink, usedExchangeToken: false }
+/** Back-office button: connect the app, or fall back to the link page, which handles login and retry. */
+export async function openBackofficeInMobileApp(): Promise<void> {
+  if (typeof window === 'undefined') return
+  const result = await createBackofficeAppLink()
+  if (result.status !== 'ready') {
+    window.location.href = APP_CONNECT_PATH
+    return
+  }
+  markMobileAppConnectedOnThisPhone()
+  window.location.href = result.link
 }
