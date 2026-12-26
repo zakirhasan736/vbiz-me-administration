@@ -11,7 +11,7 @@ import { store } from '@/redux/store'
 
 export const MOBILE_APP_CONNECTED_KEY = 'vbiz_mobile_app_connected_at'
 const LAST_APP_CARD_KEY = 'vbiz_app_last_card'
-const ANDROID_APP_ID = 'com.vbizme.connects'
+const ANDROID_APP_ID = 'com.vbizme.connect'
 export const DEFAULT_ANDROID_APK_URL =
   process.env.NEXT_PUBLIC_ANDROID_APK_URL?.trim() || '/downloads/vBiz-Me-Connects-Release.apk'
 

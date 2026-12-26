@@ -42,7 +42,8 @@ export function clearNotificationDeclinedForCard(cardSlug: string) {
 }
 
 /** @deprecated Subscription state comes from the backend API — use hasDeclinedNotificationPrompt only. */
-export function notificationChoiceKeyForCard(_cardSlug: string) {
+export function notificationChoiceKeyForCard(cardSlug: string) {
+  void cardSlug
   return ''
 }
 

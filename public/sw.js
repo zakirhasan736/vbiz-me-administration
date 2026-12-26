@@ -678,7 +678,6 @@ self.addEventListener('push', (event) => {
         payload = { title: 'vBiz Me', body: 'You have a new update' }
       }
       payload = normalizePushPayload(payload)
-      const meetingAlert = payload.type === 'meeting_alert'
       const ownerAlert = OWNER_PUSH_TYPES.has(String(payload.type || ''))
       const tagBase = `vbiz-${payload.slug || payload.profileId || 'general'}-${payload.type || 'update'}`
       // Same event replaces itself. A different lead (different event id) stays as its own alert.
