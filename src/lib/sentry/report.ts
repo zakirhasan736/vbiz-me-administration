@@ -1,3 +1,33 @@
+/**
+ * Local development hosts and dev-tools scripts never report to Sentry (for example errors from
+ * Next.js devtools while running `localhost:3000` in Cursor or Chrome).
+ */
+export function isLocalDevelopmentHost(hostname: string | undefined | null): boolean {
+  const host = (hostname || '').trim().toLowerCase()
+  if (!host) return false
+  return (
+    host === 'localhost' ||
+    host === '127.0.0.1' ||
+    host === '0.0.0.0' ||
+    host === '[::1]' ||
+    host.endsWith('.localhost') ||
+    host.endsWith('.local') ||
+    /^192\.168\.\d+\.\d+$/.test(host) ||
+    /^10\.\d+\.\d+\.\d+$/.test(host)
+  )
+}
+
+export function isDevToolsScript(filename: string | undefined | null): boolean {
+  const file = (filename || '').toLowerCase()
+  if (!file) return false
+  if (/next[-_]devtools|react[-_]devtools|webpack-internal:|__nextjs_original-stack-frame/.test(file)) return true
+  try {
+    return isLocalDevelopmentHost(new URL(file).hostname)
+  } catch {
+    return false
+  }
+}
+
 export type ParsedSentryDsn = {
   key: string
   storeUrl: string

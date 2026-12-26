@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { parseSentryDsn, reportSentryEvent } from '@/lib/sentry/report'
+import { isDevToolsScript, isLocalDevelopmentHost, parseSentryDsn, reportSentryEvent } from '@/lib/sentry/report'
 
 describe('parseSentryDsn', () => {
   it('accepts a Sentry DSN and builds the store URL', () => {
@@ -67,5 +67,27 @@ describe('reportSentryEvent', () => {
       },
     })
     expect(sent).toBe(false)
+  })
+})
+
+describe('local development is never reported', () => {
+  it('recognises localhost and private network hosts', () => {
+    for (const host of ['localhost', '127.0.0.1', 'admin.localhost', 'mac.local', '192.168.1.20', '10.0.0.5']) {
+      expect(isLocalDevelopmentHost(host)).toBe(true)
+    }
+    for (const host of ['app.vbizme.com', 'www.vbizme.com', '', undefined]) {
+      expect(isLocalDevelopmentHost(host)).toBe(false)
+    }
+  })
+
+  it('recognises Next.js devtools and localhost scripts', () => {
+    expect(
+      isDevToolsScript(
+        'http://localhost:3000/_next/static/chunks/node_modules_next_dist_compiled_next-devtools_index_0553esy.js'
+      )
+    ).toBe(true)
+    expect(isDevToolsScript('https://app.vbizme.com/_next/static/chunks/next-devtools_index.js')).toBe(true)
+    expect(isDevToolsScript('https://app.vbizme.com/_next/static/chunks/app-page.js')).toBe(false)
+    expect(isDevToolsScript('')).toBe(false)
   })
 })

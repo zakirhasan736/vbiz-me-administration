@@ -63,6 +63,7 @@ const LoginView = () => {
   const router = useRouter()
   const searchParams = useSearchParams()
   const verifiedToastShownRef = useRef(false)
+  const oauthToastShownRef = useRef(false)
 
   const resetTurnstile = () => {
     setTurnstileToken(null)
@@ -75,6 +76,14 @@ const LoginView = () => {
     toast.success('Email verified successfully. Please log in to your account.', {
       id: 'email-verified',
     })
+    router.replace('/login')
+  }, [searchParams, router])
+
+  useEffect(() => {
+    // Google / Facebook sign-in did not finish (cancelled, expired or already-used sign-in link).
+    if (searchParams.get('oauth') !== 'failed' || oauthToastShownRef.current) return
+    oauthToastShownRef.current = true
+    toast.error('Sign-in with Google or Facebook did not finish. Please try again.', { id: 'oauth-failed' })
     router.replace('/login')
   }, [searchParams, router])
 

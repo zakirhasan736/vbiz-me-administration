@@ -1,7 +1,7 @@
 'use client'
 
 import { sentryReasonToMessage, shouldIgnoreSentryMessage } from '@/lib/sentry/ignore'
-import { reportSentryEvent } from '@/lib/sentry/report'
+import { isDevToolsScript, isLocalDevelopmentHost, reportSentryEvent } from '@/lib/sentry/report'
 import { isStaleChunkLoadError, reloadForStaleChunk, shouldReloadForStaleChunk } from '@/lib/staleChunkReload'
 import { useEffect } from 'react'
 
@@ -17,6 +17,10 @@ function recoverStaleChunk(reason: unknown) {
 
 export function SentryBootstrap() {
   useEffect(() => {
+    // Development builds and localhost never report: dev-only errors are not production issues.
+    const reportingEnabled =
+      Boolean(dsn) && process.env.NODE_ENV === 'production' && !isLocalDevelopmentHost(window.location.hostname)
+
     const onError = (event: ErrorEvent) => {
       const fromError = sentryReasonToMessage(event.error)
       const raw = (event.message || '').trim()
@@ -26,7 +30,7 @@ export function SentryBootstrap() {
         event.preventDefault()
         return
       }
-      if (!dsn) return
+      if (!reportingEnabled || isDevToolsScript(event.filename)) return
       void reportSentryEvent({
         dsn,
         message,
@@ -46,7 +50,7 @@ export function SentryBootstrap() {
         event.preventDefault()
         return
       }
-      if (!dsn) return
+      if (!reportingEnabled) return
       void reportSentryEvent({
         dsn,
         message,
