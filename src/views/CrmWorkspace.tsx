@@ -1,5 +1,6 @@
 'use client'
 
+import { OneOnOneRequestsPanel } from '@/components/admin/OneOnOneRequestsPanel'
 import { CrmEventsBoard } from '@/components/crm/CrmEventsBoard'
 import { CrmHomeDashboard } from '@/components/crm/CrmHomeDashboard'
 import { CrmLeadsPanel } from '@/components/crm/CrmLeadsPanel'
@@ -70,6 +71,10 @@ export default function CrmWorkspace() {
     if (urlTab) setTab(urlTab)
   }
   const [focusTarget, setFocusTarget] = useState<FocusTarget | null>(null)
+  const leadId = searchParams.get('lead')
+  const requestId = searchParams.get('request')
+  const eventId = searchParams.get('event')
+  const workNoteId = searchParams.get('tab') === 'work_notes' ? searchParams.get('note') : null
   const skipFirstPeekRef = useRef(true)
 
   const {
@@ -202,8 +207,9 @@ export default function CrmWorkspace() {
       {tab === 'dashboard' ? <CrmHomeDashboard onOpenTab={setTab} /> : null}
       {tab === 'leads' ? (
         <CrmLeadsPanel
-          key={searchParams.get('q') || ''}
+          key={leadId || searchParams.get('q') || ''}
           initialSearch={searchParams.get('q') || ''}
+          focusLeadId={leadId}
           onOpenScheduleItem={(item) => {
             setFocusTarget({ tab: 'calendar', id: item.id, date: item.date })
             setTab('calendar')
@@ -227,12 +233,13 @@ export default function CrmWorkspace() {
           title="Schedule"
           subtitle="Meetings load from your database for speed. Booking still syncs to Zoho Calendar."
           upcomingSubtitle="What’s coming up next on your calendar."
-          focusMeetingId={focusTarget?.tab === 'calendar' ? focusTarget.id : null}
+          focusMeetingId={focusTarget?.tab === 'calendar' ? focusTarget.id : eventId}
           focusMeetingDate={focusTarget?.tab === 'calendar' ? focusTarget.date : null}
           onFocusConsumed={() => setFocusTarget(null)}
         />
       ) : null}
-      {tab === 'work_notes' ? <CrmWorkNotesBoard /> : null}
+      {tab === 'calendar' ? <OneOnOneRequestsPanel className="mt-6" focusRequestId={requestId} /> : null}
+      {tab === 'work_notes' ? <CrmWorkNotesBoard focusNoteId={workNoteId} /> : null}
       {tab === 'events' ? (
         <CrmEventsBoard
           cardPicker={isStaff ? 'admin' : 'own'}
@@ -240,7 +247,7 @@ export default function CrmWorkspace() {
           // Every account can send to one lead, selected leads, or all leads of one card (own CRM).
           allowedScopes={['one_to_one', 'group', 'global']}
           defaultScope="one_to_one"
-          focusEventId={focusTarget?.tab === 'events' ? focusTarget.id : null}
+          focusEventId={eventId || (focusTarget?.tab === 'events' ? focusTarget.id : null)}
           onFocusConsumed={() => setFocusTarget(null)}
         />
       ) : null}

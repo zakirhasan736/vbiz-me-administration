@@ -37,7 +37,30 @@ const CATEGORY_ACTION = {
   crm: 'sent a back-office alert',
 }
 
-const OWNER_PUSH_TYPES = new Set(['meeting_alert', 'viewer_return', 'save_contact', 'owner_test'])
+const OWNER_PUSH_TYPES = new Set([
+  'meeting_alert',
+  'viewer_return',
+  'save_contact',
+  'owner_test',
+  'card_shared',
+  'one_on_one_opened',
+  'one_on_one_changed_by_customer',
+  'business_inquiry',
+  'review_submitted',
+  'daily_brief',
+  'wish_opened',
+  'wish_reminder',
+  'wish_delivery_failed',
+  'birthday_greeting',
+  'admin_announcement',
+  'global_announcement',
+  'security_new_login',
+  'security_password_changed',
+  'subscription_renewal',
+  'payment_failed',
+  'corporate_announcement',
+  'card_assigned',
+])
 
 /** Back-office / app routes — must never be rewritten to `/vCard/...`. */
 function isAppDeepLink(url) {
@@ -46,9 +69,13 @@ function isAppDeepLink(url) {
   try {
     const parsed = value.startsWith('http') ? new URL(value) : new URL(value, self.location.origin)
     const path = parsed.pathname || '/'
-    if (/^\/(crm|admin|dashboard|vcards|settings|notifications)(\/|$)/i.test(path)) return true
+    if (/^\/(crm|admin|dashboard|vcards|settings|notifications|events|1-on-1|wish)(\/|$)/i.test(path)) return true
     // Dashboard contact-saves deep link: `/?contacts=1` or `/?contacts=1&tab=notes`
-    if (path === '/' && (parsed.searchParams.has('contacts') || parsed.searchParams.has('tab'))) return true
+    if (
+      path === '/' &&
+      (parsed.searchParams.has('contacts') || parsed.searchParams.has('tab') || parsed.searchParams.has('brief'))
+    )
+      return true
     return false
   } catch {
     return (

@@ -27,6 +27,7 @@ import { useLiveAgentProfileActions } from './hooks/useLiveAgentProfileActions'
 import { useProfileSectionScroll } from './hooks/useProfileSectionScroll'
 import { LIVE_AGENT_V2_PUBLIC_PLACEMENT } from './lib/liveAgentPlacement'
 import { useProfileDisplay } from './lib/profileDisplayContext'
+import { trackCardShare } from './lib/profileSocialLinks'
 import { buildShareCopy, shareProfile } from './lib/shareProfile'
 import type { VBizProfileAppProps } from './profilePublicProps'
 import { DEMO_PROFILE_PROPS } from './profilePublicProps'
@@ -116,6 +117,9 @@ export function VBizProfileApp({
       title,
       text,
     })
+    if (result !== 'cancelled' && result !== 'failed') {
+      trackCardShare({ slug: shareSlug || cardSlug })
+    }
 
     if (result === 'copied') {
       setShareFeedback('Link copied to clipboard')
@@ -124,7 +128,7 @@ export function VBizProfileApp({
       setShareFeedback('Unable to share — try copying the URL from your browser')
       window.setTimeout(() => setShareFeedback(null), 3000)
     }
-  }, [shareSlug, ownerName, seo?.metaTitle, seo?.metaDescription])
+  }, [shareSlug, cardSlug, ownerName, seo?.metaTitle, seo?.metaDescription])
 
   useProfileHomeModalEvents(setActiveModal, { cardSlug })
 

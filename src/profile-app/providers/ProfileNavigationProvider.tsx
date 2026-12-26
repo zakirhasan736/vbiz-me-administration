@@ -4,7 +4,12 @@ import { useAppDispatch } from '@/hooks/redux'
 import type { NavBarLinksData } from '@/interfaces/navbarLinks.interface'
 import { mapNavBarLinks } from '@/lib/api/navbar/mapNavBarLinks'
 import { DEFAULT_PROFILE_SECTION } from '@/lib/profileRoutes'
-import { encodePublicCardTabHash, parsePublicCardTabHash, resolveTabIdFromHash } from '@/lib/publicCardTabHash'
+import {
+  encodePublicCardTabHash,
+  parsePublicCardItemHash,
+  parsePublicCardTabHash,
+  resolveTabIdFromHash,
+} from '@/lib/publicCardTabHash'
 import {
   applyNavLabelOverrides,
   getNavItemById,
@@ -38,7 +43,8 @@ function writePublicCardTabHash(tabId: string) {
   const url = new URL(window.location.href)
   const current = url.hash || ''
   if (current === nextHash || (!nextHash && !current)) return
-  if (nextHash) url.hash = nextHash
+  const item = (url.hash || '').replace(/^#/, '').split('/')[1]
+  if (nextHash) url.hash = item ? `${nextHash}/${item}` : nextHash
   else url.hash = ''
   // replaceState keeps history clean while making the shareable URL update on every tab click.
   window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`)
@@ -184,6 +190,12 @@ export function ProfileNavigationProvider({
       if (!matched) return
       setLocalSectionId(matched)
       onSectionChange?.(matched)
+      const itemId = parsePublicCardItemHash(window.location.hash)
+      if (itemId) {
+        window.setTimeout(() => {
+          document.getElementById(itemId)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        }, 400)
+      }
     }
     applyHash()
     window.addEventListener('hashchange', applyHash)

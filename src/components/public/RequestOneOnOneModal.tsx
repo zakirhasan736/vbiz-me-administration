@@ -4,10 +4,11 @@ import { ModalPortal } from '@/components/ModalPortal'
 import { SmsPhoneConsent, smsConsentRequired } from '@/components/sms/SmsPhoneConsent'
 import { Button, Input } from '@/components/ui'
 import { readSavedGuestContact } from '@/profile-app/lib/contactSaveState'
+import { trackOneOnOneOpen } from '@/profile-app/lib/profileSocialLinks'
 import { resolveVisitorPushEndpoint } from '@/profile-app/lib/pushNotifications'
 import { useCreatePublicOneOnOneRequestMutation } from '@/redux/features/oneOnOne/oneOnOne.api'
 import { X } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 type Props = {
   open: boolean
@@ -44,6 +45,10 @@ function RequestOneOnOneForm({ onClose, profileId, cardName, onSuccess }: FormPr
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [createPublicRequest] = useCreatePublicOneOnOneRequestMutation()
   const hasPrefill = Boolean(saved?.fullName || saved?.email || saved?.phone)
+
+  useEffect(() => {
+    trackOneOnOneOpen({ profileId })
+  }, [profileId])
 
   const handleSubmit = async () => {
     setError(null)

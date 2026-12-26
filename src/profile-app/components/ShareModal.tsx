@@ -4,6 +4,7 @@ import { isVideoAvatarSrc } from '@/lib/push/resolveNotificationAvatar'
 import { notify } from '@/lib/toast/toast'
 import { ProfileModalShell } from '@/profile-app/components/ProfileModalShell'
 import { useProfileDisplay } from '@/profile-app/lib/profileDisplayContext'
+import { trackCardShare } from '@/profile-app/lib/profileSocialLinks'
 import {
   buildFacebookShareHref,
   buildShareCopy,
@@ -235,7 +236,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({ isOpen, onClose }) => {
       // Light theme: tinted brand hover (keep brand icon). Dark: solid brand + white icon.
       color: 'hover:border-[#25D366]/50 hover:bg-[#25D366]/15 dark:hover:border-[#25D366]/50 dark:hover:bg-[#25D366]',
       textColor: 'text-[#25D366] dark:group-hover:text-white',
-      onClick: undefined as undefined | ((e: React.MouseEvent<HTMLAnchorElement>) => void),
+      onClick: () => trackCardShare({ profileId, slug: cardSlug }),
     },
     {
       name: 'LinkedIn',
@@ -243,7 +244,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({ isOpen, onClose }) => {
       href: `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(shareUrl)}`,
       color: 'hover:border-[#0077B5]/50 hover:bg-[#0077B5]/15 dark:hover:border-[#0077B5]/50 dark:hover:bg-[#0077B5]',
       textColor: 'text-[#0077B5] dark:group-hover:text-white',
-      onClick: undefined as undefined | ((e: React.MouseEvent<HTMLAnchorElement>) => void),
+      onClick: () => trackCardShare({ profileId, slug: cardSlug }),
     },
     {
       name: 'X',
@@ -251,7 +252,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({ isOpen, onClose }) => {
       href: `https://twitter.com/intent/tweet?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(shareMessage)}`,
       color: 'hover:border-[#1DA1F2]/50 hover:bg-[#1DA1F2]/15 dark:hover:border-[#1DA1F2]/50 dark:hover:bg-[#1DA1F2]',
       textColor: 'text-[#1DA1F2] dark:group-hover:text-white',
-      onClick: undefined as undefined | ((e: React.MouseEvent<HTMLAnchorElement>) => void),
+      onClick: () => trackCardShare({ profileId, slug: cardSlug }),
     },
     {
       name: 'Instagram',
@@ -263,6 +264,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({ isOpen, onClose }) => {
       onClick: (e: React.MouseEvent<HTMLAnchorElement>) => {
         e.preventDefault()
         void (async () => {
+          trackCardShare({ profileId, slug: cardSlug })
           const result = await shareToInstagram(shareUrl, shareMessage)
           if (result === 'copied_opened') {
             setCopied(true)
@@ -296,6 +298,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({ isOpen, onClose }) => {
           return
         }
         void (async () => {
+          trackCardShare({ profileId, slug: cardSlug })
           const result = await shareToFacebook(shareUrl, shareMessage, shareTitle)
           if (result === 'shared' || result === 'cancelled') return
           if (result === 'opened') {
@@ -418,7 +421,10 @@ export const ShareModal: React.FC<ShareModalProps> = ({ isOpen, onClose }) => {
               </p>
               <button
                 type="button"
-                onClick={() => void handleCopyLink()}
+                onClick={() => {
+                  trackCardShare({ profileId, slug: cardSlug })
+                  void handleCopyLink()
+                }}
                 disabled={!shareUrl}
                 title={copied ? 'Link copied' : 'Copy link'}
                 aria-label={copied ? 'Link copied' : 'Copy link'}

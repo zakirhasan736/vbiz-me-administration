@@ -231,6 +231,30 @@ export function trackProfileView(opts: { profileId?: string; slug?: string }): v
   postTrackEvent(body)
 }
 
+/** A visitor shared the card. The owner is told once per guest per day. */
+export function trackCardShare(opts: { profileId?: string; slug?: string }): void {
+  if (typeof window === 'undefined') return
+  if (!opts.profileId && !opts.slug) return
+  const guestId = getOrCreateGuestId()
+  if (!guestId) return
+  const body: Record<string, string> = { eventType: 'card_share', guestId }
+  if (opts.profileId) body.profileId = opts.profileId
+  if (opts.slug) body.slug = opts.slug
+  postTrackEvent(body)
+}
+
+/** A known visitor opened the 1-on-1 form. Anonymous visitors are ignored on the server. */
+export function trackOneOnOneOpen(opts: { profileId?: string; slug?: string }): void {
+  if (typeof window === 'undefined') return
+  if (!opts.profileId && !opts.slug) return
+  const guestId = getOrCreateGuestId()
+  if (!guestId) return
+  const body: Record<string, string> = { eventType: 'one_on_one_open', guestId }
+  if (opts.profileId) body.profileId = opts.profileId
+  if (opts.slug) body.slug = opts.slug
+  postTrackEvent(body)
+}
+
 /** onClick helper for social anchors — tracks then allows default navigation. */
 export function onTrackedSocialClick(label: string, profileId?: string, slug?: string): void {
   trackSocialClick({ label, profileId, slug })

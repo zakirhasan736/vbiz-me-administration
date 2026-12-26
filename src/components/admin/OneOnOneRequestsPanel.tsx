@@ -21,6 +21,7 @@ const PAGE_SIZE = 8
 
 type Props = {
   className?: string
+  focusRequestId?: string | null
 }
 
 function formatWhen(startAt: string, timezone: string) {
@@ -91,10 +92,11 @@ function OneOnOneTimer({ request }: { request: OneOnOneRequest }) {
   return null
 }
 
-export function OneOnOneRequestsPanel({ className }: Props) {
+export function OneOnOneRequestsPanel({ className, focusRequestId = null }: Props) {
   const [page, setPage] = useState(1)
   const [scheduleRequest, setScheduleRequest] = useState<OneOnOneRequest | null>(null)
-  const [expandedId, setExpandedId] = useState<string | null>(null)
+  const [expandedId, setExpandedId] = useState<string | null | undefined>(undefined)
+  const openRequestId = expandedId === undefined ? focusRequestId : expandedId
   const [confirmState, setConfirmState] = useState<{
     open: boolean
     title: string
@@ -160,7 +162,7 @@ export function OneOnOneRequestsPanel({ className }: Props) {
     setBusyId(requestId)
     try {
       await deleteRequest({ requestId }).unwrap()
-      if (expandedId === requestId) setExpandedId(null)
+      if (openRequestId === requestId) setExpandedId(null)
       if (scheduleRequest?.id === requestId) setScheduleRequest(null)
     } finally {
       setBusyId(null)
@@ -188,7 +190,7 @@ export function OneOnOneRequestsPanel({ className }: Props) {
   )
 
   const actions = (request: OneOnOneRequest) => {
-    const detailsOpen = expandedId === request.id
+    const detailsOpen = openRequestId === request.id
     const canPropose = request.status === 'open' || request.status === 'awaiting_guest'
 
     if (canPropose) {
@@ -311,7 +313,7 @@ export function OneOnOneRequestsPanel({ className }: Props) {
           <p className="px-5 py-8 text-center text-sm font-medium text-slate-400">No open 1-on-1 requests.</p>
         ) : (
           items.map((request) => {
-            const detailsOpen = expandedId === request.id
+            const detailsOpen = openRequestId === request.id
             const guestMessage = request.message?.trim() || ''
             return (
               <article key={request.id} className="px-5 py-4">

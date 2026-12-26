@@ -2,6 +2,7 @@
 
 import { AccountDisabledShell } from '@/components/AccountDisabledShell'
 import { AccountStatusBanner } from '@/components/AccountStatusBanner'
+import { AlertItemDialog } from '@/components/AlertItemDialog'
 import AnnouncementBanner from '@/components/AnnouncementBanner'
 import { BackofficeAppIdentity } from '@/components/BackofficeAppIdentity'
 import { BackofficeInstallNudge } from '@/components/BackofficeInstallNudge'
@@ -25,7 +26,7 @@ import { cn } from '@/utils/cn'
 import { CalendarDays, Contact, Kanban, LayoutDashboard, Menu, Moon, Sun, X } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { SwitchToCrmButton } from './SwitchToCrmButton'
 import { UserDropdown } from './UserDropdown'
 
@@ -287,6 +288,9 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
       <AnnouncementBanner enabled={showAnnouncementBanner && !isSuspended} />
       {showOwnerStatusBanner ? <AccountStatusBanner /> : null}
       <DashboardPushPrompt />
+      <Suspense fallback={null}>
+        <AlertItemDialog />
+      </Suspense>
       <BackofficeAppIdentity />
       <BackofficeInstallNudge />
       {/* Installed Backoffice app: required one-time pop-up alert setup. */}

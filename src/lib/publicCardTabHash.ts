@@ -23,12 +23,20 @@ export function encodePublicCardTabHash(tabId: string): string {
   return safe ? `#${safe}` : ''
 }
 
-/** Parse `#services` / `#Services` / `#aboutme` into a normalized hash token. */
+/** Parse `#services` / `#Services` / `#aboutme` into a normalized hash token. `#blog/postId` keeps the tab. */
 export function parsePublicCardTabHash(hash: string | null | undefined): string | null {
   if (!hash) return null
   const raw = hash.trim()
   if (!raw || raw === '#') return null
-  return slugifyTabToken(raw) || null
+  const tab = raw.replace(/^#/, '').split('/')[0] || ''
+  return slugifyTabToken(tab) || null
+}
+
+/** The item named after the tab, e.g. `#announcement/abc` → `abc`. */
+export function parsePublicCardItemHash(hash: string | null | undefined): string | null {
+  if (!hash) return null
+  const item = hash.trim().replace(/^#/, '').split('/')[1]
+  return item ? decodeURIComponent(item) : null
 }
 
 export function withPublicCardTabHash(pathOrUrl: string, tabId: string): string {

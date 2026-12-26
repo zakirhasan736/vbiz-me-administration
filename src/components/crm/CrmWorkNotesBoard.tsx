@@ -119,7 +119,7 @@ function applyOrder(notes: WorkNoteRow[]) {
   return flattenBoard(grouped)
 }
 
-export function CrmWorkNotesBoard() {
+export function CrmWorkNotesBoard({ focusNoteId = null }: { focusNoteId?: string | null } = {}) {
   const { data, isLoading, isError, error } = useGetCrmWorkNotesQuery({ limit: 200 })
   const [updateNote, { isLoading: updating }] = useUpdateCrmWorkNoteMutation()
   const [createNote, { isLoading: creating }] = useCreateCrmWorkNoteMutation()
@@ -127,7 +127,7 @@ export function CrmWorkNotesBoard() {
   const [reorderNotes] = useReorderCrmWorkNotesMutation()
 
   const [activeId, setActiveId] = useState<string | null>(null)
-  const [selected, setSelected] = useState<WorkNoteRow | null>(null)
+  const [picked, setPicked] = useState<WorkNoteRow | null | undefined>(undefined)
   const [createOpen, setCreateOpen] = useState(false)
   const [boardNotes, setBoardNotes] = useState<WorkNoteRow[]>([])
   const boardNotesRef = useRef<WorkNoteRow[]>([])
@@ -143,6 +143,10 @@ export function CrmWorkNotesBoard() {
     if (activeId || orderPendingRef.current) return
     commitBoardNotes(sortNotes(data?.items ?? []))
   }, [data?.items, activeId])
+
+  const focusedNote = focusNoteId ? ((data?.items ?? []).find((row) => row.id === focusNoteId) ?? null) : null
+  const selected = picked === undefined ? focusedNote : picked
+  const setSelected = setPicked
 
   const byStatus = useMemo(() => groupByStatus(boardNotes), [boardNotes])
 

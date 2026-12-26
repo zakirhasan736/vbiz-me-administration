@@ -133,9 +133,12 @@ export function CrmLeadsPanel({
   onOpenScheduleItem,
   onOpenEventItem,
   initialSearch = '',
+  focusLeadId = null,
 }: {
   /** From `/crm?tab=leads&q=…`: the phone app's caller panel opens one lead. */
   initialSearch?: string
+  /** From `/crm?tab=leads&lead=…`: open that lead. */
+  focusLeadId?: string | null
   onOpenScheduleItem?: (item: LeadScheduleRow) => void
   onOpenEventItem?: (item: LeadEventRow) => void
 } = {}) {
@@ -149,7 +152,8 @@ export function CrmLeadsPanel({
   const [notesLeadId, setNotesLeadId] = useState<string | null>(null)
   const [schedulesLeadId, setSchedulesLeadId] = useState<string | null>(null)
   const [eventsLeadId, setEventsLeadId] = useState<string | null>(null)
-  const [detailsLeadId, setDetailsLeadId] = useState<string | null>(null)
+  const [detailsLeadId, setDetailsLeadId] = useState<string | null | undefined>(undefined)
+  const openDetailsLeadId = detailsLeadId === undefined ? focusLeadId : detailsLeadId
   const [pendingDeleteLead, setPendingDeleteLead] = useState<CrmLeadRow | null>(null)
   const expandedPanelRef = useRef<HTMLDivElement>(null)
 
@@ -170,7 +174,7 @@ export function CrmLeadsPanel({
   const [createMeeting, { isLoading: isScheduling }] = useCreateMeetingMutation()
   const [createCrmEvent, { isLoading: isCreatingEvent }] = useCreateCrmEventMutation()
 
-  const expandedLeadId = notesLeadId || schedulesLeadId || eventsLeadId || detailsLeadId
+  const expandedLeadId = notesLeadId || schedulesLeadId || eventsLeadId || openDetailsLeadId
 
   useEffect(() => {
     if (!expandedLeadId) return
@@ -292,7 +296,7 @@ export function CrmLeadsPanel({
     try {
       await deleteLead(pendingDeleteLead.id).unwrap()
       notify.info('Lead deleted.')
-      if (detailsLeadId === pendingDeleteLead.id) setDetailsLeadId(null)
+      if (openDetailsLeadId === pendingDeleteLead.id) setDetailsLeadId(null)
       if (notesLeadId === pendingDeleteLead.id) setNotesLeadId(null)
       if (schedulesLeadId === pendingDeleteLead.id) setSchedulesLeadId(null)
       if (eventsLeadId === pendingDeleteLead.id) setEventsLeadId(null)
@@ -376,7 +380,7 @@ export function CrmLeadsPanel({
               const notesOpen = notesLeadId === lead.id
               const schedulesOpen = schedulesLeadId === lead.id
               const eventsOpen = eventsLeadId === lead.id
-              const detailsOpen = detailsLeadId === lead.id
+              const detailsOpen = openDetailsLeadId === lead.id
               const multiCards = (lead.cards?.length ?? 0) > 1
               const preview = lead.guestMessage?.trim() || lead.lastReply?.trim() || lead.privateNotes?.trim() || ''
               const anyOpen = notesOpen || schedulesOpen || eventsOpen || detailsOpen
